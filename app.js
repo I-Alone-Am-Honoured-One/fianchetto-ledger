@@ -928,7 +928,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
-fetch('openings.json').then((r) => r.json()).then((d) => {
+fetch('openings.json?v=1796587977').then((r) => r.json()).then((d) => {
   DATA = d;
   buildNewOrder();
   buildGlobal();
