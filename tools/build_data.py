@@ -23,7 +23,10 @@ for k,v in sorted(fam.items()):
     if k in OVR: mv=OVR[k].split()
     basic.append([k,eco,' '.join(mv),side,len(v)])
     for r in v:
-        adv.append([r['name'],r['eco'],' '.join(san(r['pgn'])),side])
+        vs=side
+        var=r['name'].split(':',1)[1].split(',')[0] if ':' in r['name'] else ''
+        if side=='b' and re.search(r'\b(Gambit|Attack)\b',var) and not re.search(r'Counter',var): vs='w'
+        adv.append([r['name'],r['eco'],' '.join(san(r['pgn'])),vs])
 json.dump({'basic':basic,'advanced':adv},open('openings.json','w'),separators=(',',':'),ensure_ascii=False)
 print(len(basic),len(adv))
 for b in basic[:8]: print(b)

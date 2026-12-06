@@ -20,11 +20,13 @@
 <main class="layout">
   <section class="index" aria-label="Openings">
     <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
+      <button role="tab" data-tab="today" aria-selected="true">Today</button>
+      <button role="tab" data-tab="basic" aria-selected="false">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
     </nav>
     <p class="tabnote" id="tabnote"></p>
-    <div class="tools">
+    <div class="todaybox" id="todaybox" hidden></div>
+    <div class="tools" id="tools">
       <input id="search" type="search" placeholder="Search by name or ECO code" autocomplete="off" aria-label="Search openings">
       <button id="random" class="btn">Random line</button>
     </div>
@@ -34,11 +36,12 @@
 
   <section class="practice" id="practice" aria-live="polite">
     <div class="empty" id="empty">
-      <p>Choose an opening from the list to start practicing.</p>
-      <p class="muted">You play one side. The board answers with the book reply. Two misses on a move and it shows you where the piece goes.</p>
+      <p>Start today's practice, or choose any opening from Basic or Advanced.</p>
+      <p class="muted">You play one side and the board answers with the book reply. Two misses on a move and it shows you where the piece goes.</p>
     </div>
     <div class="desk" id="desk" hidden>
       <button class="back btn" id="back">Back to the list</button>
+      <p class="session" id="session" hidden></p>
       <h2 id="oname"></h2>
       <p class="meta" id="ometa"></p>
       <div class="boardwrap">
@@ -48,10 +51,12 @@
       </div>
       <p class="status" id="status"></p>
       <p class="moves" id="moves"></p>
+      <div class="choices" id="choices" hidden></div>
       <div class="controls">
         <button class="btn" id="hint">Show move</button>
         <button class="btn" id="restart">Restart</button>
         <button class="btn" id="flip">Play other side</button>
+        <button class="btn" id="replay" hidden>Replay moves</button>
         <button class="btn primary" id="next">Next line</button>
       </div>
     </div>

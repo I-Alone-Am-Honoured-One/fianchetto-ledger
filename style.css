@@ -10,6 +10,7 @@
   --serif: "Libre Caslon Text", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -151,3 +152,29 @@ details.fam .row { padding-left: 20px; }
   .controls .btn { flex: 1 1 40%; padding: 10px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .sq.bad::before { animation: none; opacity: .6; } }
+
+/* today + session */
+.todaybox { padding: 6px 0 4px; }
+.todaybox .big { font-size: 24px; line-height: 1.25; margin: 4px 0 14px; }
+.todaybox .btn.primary { font-size: 17px; padding: 11px 18px; }
+.todaybox .set { display: flex; align-items: center; gap: 10px; margin: 18px 0 6px; font-size: 15px; }
+.todaybox select {
+  font: inherit; font-size: 16px; padding: 5px 8px; background: var(--paper-2);
+  border: 1px solid var(--rule); border-radius: 2px; color: var(--ink);
+}
+.todaybox .stats { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 15px; color: var(--ink-soft); }
+.todaybox .stats p { margin: 0 0 6px; }
+.session { margin: 0 0 6px; font-size: 15px; color: var(--ink-soft); }
+.choices { display: grid; gap: 8px; margin: 4px 0 16px; max-width: 520px; }
+.choices button {
+  text-align: left; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 2px;
+  padding: 11px 12px; cursor: pointer; font-size: 16px; line-height: 1.3;
+}
+.choices button:hover:not(:disabled) { border-color: var(--ink); }
+.choices button .fam { display: block; font-size: 13px; color: var(--ink-soft); font-style: italic; }
+.choices button.right { border: 2px solid var(--ink); background: #F3EEDF; }
+.choices button.right::after { content: " ✓"; }
+.choices button.wrong { border: 2px solid var(--red); color: var(--red); }
+.choices button:disabled { cursor: default; }
+.group { font-size: 15px; font-style: italic; color: var(--ink-soft); margin: 16px 0 2px; font-weight: 400; }
+.btn:disabled { opacity: .4; cursor: default; }
