@@ -141,7 +141,7 @@ function tree(fam, scope = 'main') {
   });
   const walk = (n) => { if (!n.kids.size) n.leaves = [n.line]; else { n.leaves = []; for (const c of n.kids.values()) n.leaves.push(...walk(c)); } return n.leaves; };
   walk(root);
-  if (scope === 'main' && !root.leaves.length) { TREES.set(tk, tree(fam, 'all')); return TREES.get(tk); }
+  if (scope === 'main' && !root.kids.size) { TREES.set(tk, tree(fam, 'all')); return TREES.get(tk); }
   TREES.set(tk, root);
   return root;
 }
@@ -1171,7 +1171,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
-fetch('openings.json?v=1796590905').then((r) => r.json()).then((d) => {
+fetch('openings.json?v=1796591177').then((r) => r.json()).then((d) => {
   DATA = d;
   buildNewOrder();
   buildGlobal();
