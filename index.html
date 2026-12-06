@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fianchetto Ledger: practice chess openings</title>
-<meta name="description" content="Practice 3,865 named chess openings on a board. Basic first moves and every major variation.">
+<meta name="description" content="Practice 3,865 named chess openings on a board: daily spaced repetition, branch training and a name quiz.">
 <meta name="theme-color" content="#E9E3D2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,60 +12,77 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="mast">
-  <h1>Fianchetto Ledger</h1>
-  <p class="sub">A practice book of chess openings. Pick a line, then play its moves from memory.</p>
-</header>
-
-<main class="layout">
-  <section class="index" aria-label="Openings">
-    <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="today" aria-selected="true">Today</button>
-      <button role="tab" data-tab="basic" aria-selected="false">Basic</button>
-      <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
+<div class="app">
+  <aside class="side">
+    <header class="top">
+      <h1>Fianchetto Ledger</h1>
+    </header>
+    <nav class="nav" role="tablist" aria-label="Sections">
+      <button role="tab" data-nav="today" aria-selected="true">Today</button>
+      <button role="tab" data-nav="branches" aria-selected="false">Branches</button>
+      <button role="tab" data-nav="openings" aria-selected="false">Openings</button>
     </nav>
-    <p class="tabnote" id="tabnote"></p>
-    <div class="todaybox" id="todaybox" hidden></div>
-    <div class="tools" id="tools">
-      <input id="search" type="search" placeholder="Search by name or ECO code" autocomplete="off" aria-label="Search openings">
-      <button id="random" class="btn">Random line</button>
-    </div>
-    <p class="tally" id="tally"></p>
-    <div id="list" class="list"></div>
-  </section>
+    <section class="index" aria-label="Openings">
+      <p class="tabnote" id="tabnote"></p>
+      <div class="seg" id="seg" hidden>
+        <button data-tab="basic" aria-pressed="true">Basic</button>
+        <button data-tab="advanced" aria-pressed="false">Advanced</button>
+      </div>
+      <div class="todaybox" id="todaybox" hidden></div>
+      <div class="tools" id="tools">
+        <input id="search" type="search" placeholder="Search by name or ECO code" autocomplete="off" aria-label="Search openings">
+        <button id="random" class="btn">Random</button>
+      </div>
+      <p class="tally" id="tally"></p>
+      <div id="list" class="list"></div>
+    </section>
+    <footer class="colophon">
+      Lines from the <a href="https://github.com/lichess-org/chess-openings">Lichess openings database</a> (CC0). Pieces by Colin M.L. Burnett. Rules by chess.js.
+    </footer>
+  </aside>
 
-  <section class="practice" id="practice" aria-live="polite">
+  <main class="practice" id="practice" aria-live="polite">
     <div class="empty" id="empty">
-      <p>Start today's practice, or choose any opening from Basic or Advanced.</p>
-      <p class="muted">You play one side and the board answers with the book reply. Two misses on a move and it shows you where the piece goes.</p>
+      <p>Start today's practice, train branches, or pick any opening.</p>
     </div>
     <div class="desk" id="desk" hidden>
-      <button class="back btn" id="back">Back to the list</button>
-      <p class="session" id="session" hidden></p>
-      <h2 id="oname"></h2>
-      <p class="meta" id="ometa"></p>
-      <div class="boardwrap">
-        <div class="files top" aria-hidden="true"></div>
-        <div class="ranks" aria-hidden="true"></div>
-        <div id="board" class="board" role="grid" aria-label="Chess board"></div>
+      <div class="deskhead">
+        <button class="back" id="back" aria-label="Back to the list">←</button>
+        <div class="titles">
+          <p class="session" id="session" hidden></p>
+          <h2 id="oname"></h2>
+          <p class="meta" id="ometa"></p>
+        </div>
       </div>
-      <p class="status" id="status"></p>
-      <p class="moves" id="moves"></p>
-      <div class="choices" id="choices" hidden></div>
-      <div class="controls">
-        <button class="btn" id="hint">Show move</button>
-        <button class="btn" id="restart">Restart</button>
-        <button class="btn" id="flip">Play other side</button>
-        <button class="btn" id="replay" hidden>Replay moves</button>
-        <button class="btn primary" id="next">Next line</button>
+      <div class="stage">
+        <div class="boardwrap">
+          <div class="ranks" aria-hidden="true"></div>
+          <div id="board" class="board" role="grid" aria-label="Chess board"></div>
+          <div class="files" aria-hidden="true"></div>
+        </div>
+        <div class="info">
+          <p class="status" id="status"></p>
+          <p class="now" id="now" hidden></p>
+          <p class="moves" id="moves"></p>
+          <div class="choices" id="choices" hidden></div>
+          <div class="book" id="book" hidden></div>
+          <div class="controls" id="controls">
+            <button class="btn" id="hint">Show move</button>
+            <button class="btn" id="restart">Restart</button>
+            <button class="btn" id="flip">Switch side</button>
+            <button class="btn" id="replay" hidden>Replay</button>
+            <button class="btn" id="undo" hidden>Take back</button>
+            <button class="btn" id="study" hidden>Study mode</button>
+            <button class="btn" id="more5" hidden>Learn 5 more</button>
+            <button class="btn" id="godrill" hidden>Name drill</button>
+            <button class="btn" id="gobranch" hidden>Branches</button>
+            <button class="btn primary" id="next">Next line</button>
+          </div>
+        </div>
       </div>
     </div>
-  </section>
-</main>
-
-<footer class="colophon">
-  Opening names and lines from the <a href="https://github.com/lichess-org/chess-openings">Lichess openings database</a> (CC0). Pieces by Colin M.L. Burnett. Move rules by chess.js.
-</footer>
+  </main>
+</div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
