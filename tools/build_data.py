@@ -27,6 +27,16 @@ for k,v in sorted(fam.items()):
         var=r['name'].split(':',1)[1].split(',')[0] if ':' in r['name'] else ''
         if side=='b' and re.search(r'\b(Gambit|Attack)\b',var) and not re.search(r'Counter',var): vs='w'
         adv.append([r['name'],r['eco'],' '.join(san(r['pgn'])),vs])
+import os
+pop=json.load(open('tools/pop.json')) if os.path.exists('tools/pop.json') else {}
+def games(mv):
+    out=[]
+    for k,m in enumerate(mv):
+        p=pop.get(' '.join(mv[:k]))
+        out.append(p['kids'].get(m,0) if p else 0)
+    return out
+for b in basic: b.append(games(b[2].split())[-1])
+for a in adv: a.append(games(a[2].split()))
 json.dump({'basic':basic,'advanced':adv},open('openings.json','w'),separators=(',',':'),ensure_ascii=False)
 print(len(basic),len(adv))
 for b in basic[:8]: print(b)

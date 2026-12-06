@@ -4,9 +4,9 @@ A practice book of chess openings. Pick an opening, then play its moves from mem
 
 - **Basic**: 149 openings, each with only its first moves, up to where it splits into variations.
 - **Advanced**: all 3,865 named variations, grouped by opening, searchable by name or ECO code.
-- **Today**: a daily session using spaced repetition. A few new lines a day (common openings first), reviews mixed together, and a quiz where the board plays a line and you pick its name.
-- **Branches**: pick an opening and the board plays random book replies, steering you to variations you have not cleared. Study mode lists every book move and where it leads.
-- **Name drill**: endless name quiz with a streak counter.
+- **Today**: every day, 5 new openings and 5 of the most played variations of openings you have started (max 2 per opening), plus a mixed review of everything so far: playing lines and naming them. Spaced repetition decides what comes back when.
+- **Branches**: the board plays replies as often as masters do (Lichess masters database). Main lines mode skips rare sidelines; progress is the share of master games you cover. Study mode lists book moves with how often each is played.
+- **Name drill**: rounds of 10 on three levels, with speed bonus, streak multiplier, best scores, and missed lines you can send to daily practice.
 
 Lines you finish without a mistake get a tick. Progress is saved in your browser.
 

@@ -27,17 +27,18 @@ function load(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.p
 function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 const learned = new Set(load('fl-learned', []));
 const saveLearned = () => store('fl-learned', [...learned]);
-const srs = Object.assign({ cards: {}, perDay: 5, newDay: 0, newCount: 0 }, load('fl-srs', {}));
+const srs = Object.assign({ cards: {}, perO: 5, perV: 5, newDay: 0, newO: 0, newV: 0 }, load('fl-srs', {}));
+if (srs.perO === undefined) srs.perO = 5;
+if (srs.perV === undefined) srs.perV = 5;
 const saveSrs = () => store('fl-srs', srs);
 const cleared = new Set(load('fl-branches', []));
 const saveCleared = () => store('fl-branches', [...cleared]);
 let drillBest = load('fl-drill-best', 0);
 const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
 
-function newLeft() {
-  if (srs.newDay !== today()) { srs.newDay = today(); srs.newCount = 0; saveSrs(); }
-  return Math.max(0, srs.perDay - srs.newCount);
-}
+function rollDay() { if (srs.newDay !== today()) { srs.newDay = today(); srs.newO = 0; srs.newV = 0; saveSrs(); } }
+function newLeftO() { rollDay(); return Math.max(0, srs.perO - (srs.newO || 0)); }
+function newLeftV() { rollDay(); return Math.max(0, srs.perV - (srs.newV || 0)); }
 // g: 0 = forgot, 1 = shaky (one slip), 2 = clean
 function grade(id, g) {
   const c = srs.cards[id] || { int: 0, ease: 2.4, reps: 0, lapses: 0, due: today() };
@@ -61,13 +62,15 @@ function grade(id, g) {
 // ---------- data ----------
 function entry(cat, i) {
   if (cat === 'b') {
-    const [name, eco, mv, side, count] = DATA.basic[i];
-    return { cat, i, name, eco, line: mv.split(' '), side, family: name, count };
+    const [name, eco, mv, side, count, games] = DATA.basic[i];
+    return { cat, i, name, eco, line: mv.split(' '), side, family: name, count, games: games || 0 };
   }
-  const [name, eco, mv, side] = DATA.advanced[i];
-  return { cat, i, name, eco, line: mv.split(' '), side, family: name.split(':')[0] };
+  const [name, eco, mv, side, g] = DATA.advanced[i];
+  return { cat, i, name, eco, line: mv.split(' '), side, family: name.split(':')[0], games: lastG(i) };
 }
 const key = (cat, i) => cat + i;
+const lastG = (i) => { const g = DATA.advanced[i][4]; return g && g.length ? g[g.length - 1] : 0; };
+const fmtGames = (n) => (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : String(n));
 const fromKey = (k) => entry(k[0], +k.slice(1));
 const plies = (n) => `${n} ${n === 1 ? 'move' : 'moves'}`;
 const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -85,7 +88,7 @@ function buildNewOrder() {
     if (!byFam.has(f) || !r[0].includes(':') || r[0].includes(',') || basicMoves.has(r[2])) return;
     byFam.get(f).push(i);
   });
-  for (const l of byFam.values()) l.sort((a, b) => DATA.advanced[a][2].length - DATA.advanced[b][2].length);
+  for (const l of byFam.values()) l.sort((a, b) => lastG(b) - lastG(a) || DATA.advanced[a][2].length - DATA.advanced[b][2].length);
   let added = true;
   for (let round = 0; added; round++) {
     added = false;
@@ -112,22 +115,43 @@ function nameAt(moves) {
   }
   return null;
 }
-function tree(fam) {
-  if (TREES.has(fam)) return TREES.get(fam);
-  const mk = () => ({ kids: new Map(), leaves: [], line: null });
+// scope 'main': only lines masters actually play; 'all': every named line
+function famGames(fam) {
+  const b = DATA.basic.find((r) => r[0] === fam);
+  return b ? b[5] || 0 : 0;
+}
+function mainThreshold(fam) { return Math.max(30, famGames(fam) * 0.015); }
+function tree(fam, scope = 'main') {
+  const tk = fam + '|' + scope;
+  if (TREES.has(tk)) return TREES.get(tk);
+  const mk = () => ({ kids: new Map(), leaves: [], line: null, g: 0 });
   const root = mk();
+  const thr = mainThreshold(fam);
   DATA.advanced.forEach((r, i) => {
     if (r[0].split(':')[0] !== fam) return;
+    if (scope === 'main' && lastG(i) < thr) return;
     let n = root;
-    for (const m of r[2].split(' ')) { if (!n.kids.has(m)) n.kids.set(m, mk()); n = n.kids.get(m); }
+    const mv = r[2].split(' '), g = r[4] || [];
+    mv.forEach((m, k) => {
+      if (!n.kids.has(m)) n.kids.set(m, mk());
+      n = n.kids.get(m);
+      n.g = Math.max(n.g, g[k] || 0);
+    });
     n.line = i;
   });
   const walk = (n) => { if (!n.kids.size) n.leaves = [n.line]; else { n.leaves = []; for (const c of n.kids.values()) n.leaves.push(...walk(c)); } return n.leaves; };
   walk(root);
-  TREES.set(fam, root);
+  if (scope === 'main' && !root.leaves.length) { TREES.set(tk, tree(fam, 'all')); return TREES.get(tk); }
+  TREES.set(tk, root);
   return root;
 }
 const openLeaves = (n) => n.leaves.filter((i) => !cleared.has(i)).length;
+function coverage(root) {
+  let all = 0, got = 0;
+  for (const i of root.leaves) { const g = Math.max(1, lastG(i)); all += g; if (cleared.has(i)) got += g; }
+  return all ? got / all : 0;
+}
+const pctTxt = (x) => (x >= 0.995 ? '100%' : x < 0.01 && x > 0 ? '<1%' : Math.round(x * 100) + '%');
 
 // ---------- session ----------
 let session = null; // {queue:[{id,guided,isNew,tries}]}
@@ -143,19 +167,50 @@ function mixQueue(items) {
   }
   return a;
 }
-function pickNew(n) {
-  const out = [];
-  for (const k of NEW_ORDER) {
+function pickNewOpenings(n) {
+  const bIdx = new Map(DATA.basic.map((r, i) => [r[0], i]));
+  return COMMON.filter((f) => bIdx.has(f)).map((f) => 'b' + bIdx.get(f)).filter((k) => !srs.cards['p:' + k]).slice(0, n);
+}
+function startedFamilies(extra = []) {
+  const fams = new Set(extra.map((k) => fromKey(k).family));
+  for (const id of Object.keys(srs.cards)) if (id.startsWith('p:b')) fams.add(fromKey(id.slice(2)).family);
+  return fams;
+}
+function pickNewVariations(n, extra = []) {
+  const fams = startedFamilies(extra);
+  const basicMoves = new Set(DATA.basic.map((r) => r[2]));
+  const cands = [];
+  DATA.advanced.forEach((r, i) => {
+    const f = r[0].split(':')[0];
+    if (!fams.has(f) || !r[0].includes(':') || basicMoves.has(r[2]) || srs.cards['p:a' + i]) return;
+    if (lastG(i) < mainThreshold(f)) return;
+    cands.push(i);
+  });
+  cands.sort((a, b) => lastG(b) - lastG(a));
+  const per = new Map(), out = [];
+  const seen = new Set(Object.keys(srs.cards).filter((id) => id.startsWith('p:a')).map((id) => DATA.advanced[+id.slice(3)][0]));
+  for (const i of cands) {
+    const f = DATA.advanced[i][0].split(':')[0];
+    if (seen.has(DATA.advanced[i][0])) continue;
+    seen.add(DATA.advanced[i][0]);
+    if ((per.get(f) || 0) >= 2) continue;
+    per.set(f, (per.get(f) || 0) + 1); out.push('a' + i);
     if (out.length >= n) break;
-    if (!srs.cards['p:' + k]) out.push(k);
   }
   return out;
 }
 function buildSession() {
-  const q = mixQueue(dueIds().map((id) => ({ id, tries: 0 })));
-  const fresh = pickNew(newLeft()).map((k) => ({ id: 'p:' + k, guided: true, isNew: true, tries: 0 }));
-  fresh.forEach((c, n) => q.splice(Math.min(q.length, n * 3), 0, c)); // spread new lines through the reviews
-  session = { queue: q };
+  const reviews = mixQueue(dueIds().map((id) => ({ id, tries: 0 })));
+  const openings = pickNewOpenings(newLeftO());
+  const vars = pickNewVariations(newLeftV(), openings);
+  const mkNew = (k) => ({ id: 'p:' + k, guided: true, isNew: true, tries: 0, kind: k[0] === 'b' ? 'o' : 'v' });
+  // new openings early, their variations after, reviews woven between
+  const fresh = [...openings.map(mkNew), ...vars.map(mkNew)];
+  const q = [];
+  let r = 0;
+  fresh.forEach((c, n) => { q.push(c); for (let k = 0; k < 2 && r < reviews.length; k++) q.push(reviews[r++]); });
+  while (r < reviews.length) q.push(reviews[r++]);
+  session = { queue: q, total: q.length, stats: { newO: 0, newV: 0, rev: new Set(), clean: 0, names: 0 } };
 }
 function startSession() {
   if (location.hash === '#review') { buildSession(); nextCard(); } else location.hash = 'review';
@@ -165,7 +220,8 @@ function nextCard() {
   const c = session.queue[0];
   const k = c.id.slice(2);
   if (c.isNew && c.guided && !srs.cards[c.id]) {
-    newLeft(); srs.newCount++;
+    rollDay();
+    if (c.kind === 'o') { srs.newO++; session.stats.newO++; } else { srs.newV++; session.stats.newV++; }
     srs.cards[c.id] = { int: 0, ease: 2.4, reps: 0, lapses: 0, due: today() };
     saveSrs();
   }
@@ -175,54 +231,81 @@ function nextCard() {
 function finishCard(g) {
   const c = session.queue.shift();
   const back = (item) => session.queue.splice(Math.min(session.queue.length, 3), 0, item);
-  if (c.guided) back({ id: c.id, isNew: true, tries: 0 });
+  if (c.guided) { back({ id: c.id, isNew: true, tries: 0 }); session.total++; }
   else {
-    grade(c.id, g);
-    if (g === 0 && c.tries < 3) back({ id: c.id, tries: c.tries + 1 });
+    grade(c.id, g); markDay();
+    if (!c.isNew) session.stats.rev.add(c.id);
+    if (g === 2) session.stats.clean++;
+    if (c.id[0] === 'n' && g === 2) session.stats.names++;
+    if (g === 0 && c.tries < 3) { back({ id: c.id, tries: c.tries + 1 }); session.total++; }
   }
   showSessionLabel();
 }
 function sessionDone() {
+  const sst = session ? session.stats : null;
   session = null; mode = 'done'; current = null;
   showDesk();
   $('#session').hidden = true;
   $('#choices').hidden = true;
   $('#oname').textContent = 'Done for today';
   const tomorrow = Object.values(srs.cards).filter((c) => c.due <= today() + 1).length;
-  $('#ometa').textContent = tomorrow ? `${tomorrow} ${tomorrow === 1 ? 'card is' : 'cards are'} due tomorrow.` : 'Nothing is due tomorrow.';
+  $('#ometa').textContent = tomorrowTxt();
   st.side = 'w'; buildCoords();
   st.game = new Chess(); st.done = true; st.last = null; st.hint = null; st.sel = null;
   render();
   say('Come back tomorrow for the next round. Short daily sessions work better than long ones.');
+  if (sst) {
+    $('#oname').textContent = 'Session complete';
+    $('#hud').innerHTML = `<div><b>${sst.newO}</b><span>new openings</span></div><div><b>${sst.newV}</b><span>new variations</span></div><div><b>${sst.rev.size}</b><span>reviewed</span></div>`;
+    $('#hud').hidden = false;
+    say(`${dayStreak()} ${dayStreak() === 1 ? 'day' : 'days'} in a row. ${tomorrowTxt()}`);
+  }
   setControls({ hint: false, restart: false, flip: false, replay: false, next: false, more5: true, godrill: true, gobranch: true });
   renderToday();
 }
 function goMore(what) {
   if (what === 'more5') {
-    newLeft(); srs.newCount -= 5; saveSrs();
+    rollDay(); srs.newO -= 2; srs.newV -= 3; saveSrs();
     if (location.hash === '#review') { buildSession(); nextCard(); } else location.hash = 'review';
   } else if (what === 'drill') location.hash = 'drill';
   else { if (location.hash) location.hash = ''; setTab('branches'); }
+}
+function tomorrowTxt() {
+  const t = Object.values(srs.cards).filter((c) => c.due <= today() + 1).length;
+  return `Tomorrow: ${t} ${t === 1 ? 'review' : 'reviews'}, plus ${srs.perO} new openings and ${srs.perV} new variations.`;
 }
 function showSessionLabel() {
   if (!session) return;
   const left = session.queue.length;
   $('#session').hidden = false;
-  $('#session').textContent = `Today's practice: ${left} ${left === 1 ? 'card' : 'cards'} left`;
+  const done = Math.max(0, (session.total || left) - left);
+  const tot = Math.max(session.total || left, done + left);
+  $('#session').innerHTML = `Today: ${left} ${left === 1 ? 'card' : 'cards'} left<span class="bar"><i style="width:${(done / tot * 100).toFixed(1)}%"></i></span>`;
 }
 
 // ---------- lists ----------
+function weekDots() {
+  const days = new Set(load('fl-days', []));
+  return Array.from({ length: 7 }, (_, k) => `<i class="${days.has(today() - 6 + k) ? 'on' : ''}"></i>`).join('');
+}
 function renderToday() {
   if (tab !== 'today' || !DATA) return;
   const box = $('#todaybox');
   const due = dueIds().length;
-  const nl = Math.min(newLeft(), pickNew(99).length);
+  const no = pickNewOpenings(newLeftO()).length;
+  const nv = pickNewVariations(newLeftV(), pickNewOpenings(newLeftO())).length;
+  const nl = no + nv;
   const plays = Object.keys(srs.cards).filter((id) => id[0] === 'p' && srs.cards[id].reps > 0).length;
   const names = Object.keys(srs.cards).filter((id) => id[0] === 'n' && srs.cards[id].reps > 0).length;
   const strong = Object.values(srs.cards).filter((c) => c.int >= 21).length;
-  const big = due + nl ? `${due} to review and ${nl} new ${nl === 1 ? 'line' : 'lines'}.` : 'All done for today.';
-  const lineLeft = pickNew(99).length;
+  const parts = [];
+  if (no) parts.push(`${no} new ${no === 1 ? 'opening' : 'openings'}`);
+  if (nv) parts.push(`${nv} new ${nv === 1 ? 'variation' : 'variations'}`);
+  if (due) parts.push(`${due} ${due === 1 ? 'review' : 'reviews'}`);
+  const big = parts.length ? parts.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'All done for today.';
+  const lineLeft = no + nv + pickNewVariations(5).length;
   box.innerHTML = `
+    <div class="streak"><b>${dayStreak()}</b> ${dayStreak() === 1 ? 'day' : 'days'} in a row<span class="week">${weekDots()}</span></div>
     <p class="big">${big}</p>
     ${due + nl ? '<button class="btn primary start" id="start">Start practice</button>' : '<p class="muted">Come back tomorrow. Meanwhile, the extra practice below does not touch your schedule.</p>'}
     <div class="tally-grid">
@@ -233,16 +316,20 @@ function renderToday() {
     <div class="more-box"><h3>More practice, as much as you like</h3><div class="row2">
       <button class="btn" data-go="more5">Learn 5 more lines <span>${lineLeft ? 'new openings' : 'all added'}</span></button>
       <button class="btn" data-go="branches">Branch training <span>every variation</span></button>
-      <button class="btn" data-go="drill">Name drill <span>best streak ${drillBest}</span></button>
+      <button class="btn" data-go="drill">Name drill <span>${drillBestOf('easy') ? 'best ' + drillBestOf('easy').toLocaleString('en') : '3 levels'}</span></button>
     </div></div>
-    <label class="set">New lines per day
-      <select id="perday">${[0, 3, 5, 8, 12].map((n) => `<option${n === srs.perDay ? ' selected' : ''}>${n}</option>`).join('')}</select>
+    <label class="set">New openings per day
+      <select id="pero">${[0, 2, 3, 5, 8].map((n) => `<option${n === srs.perO ? ' selected' : ''}>${n}</option>`).join('')}</select>
     </label>
-    <div class="stats"><p>Lines come back after 1 day, then 3, then longer each time you get them right. Misses come back sooner. Once you can play a line, its name gets quizzed too.</p></div>`;
+    <label class="set">New variations per day
+      <select id="perv">${[0, 3, 5, 8, 12].map((n) => `<option${n === srs.perV ? ' selected' : ''}>${n}</option>`).join('')}</select>
+    </label>
+    <div class="stats"><p>Each day: a few new openings, a few of the most played variations of openings you have started, and a mixed review of everything so far. Lines come back after 1 day, then 3, then longer each time you get them right. Once you can play a line, its name gets quizzed too.</p></div>`;
   box.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => goMore(b.dataset.go)));
   const s = box.querySelector('#start');
   if (s) s.addEventListener('click', startSession);
-  box.querySelector('#perday').addEventListener('change', (e) => { srs.perDay = +e.target.value; saveSrs(); renderToday(); });
+  box.querySelector('#pero').addEventListener('change', (e) => { srs.perO = +e.target.value; saveSrs(); renderToday(); });
+  box.querySelector('#perv').addEventListener('change', (e) => { srs.perV = +e.target.value; saveSrs(); renderToday(); });
 }
 
 function renderList() {
@@ -298,7 +385,7 @@ function renderList() {
     const done = idxs.filter((i) => learned.has(key('a', i))).length;
     d.innerHTML = `<summary><span class="t">${escapeHtml(f)}</span><span class="c">${done ? done + ' / ' : ''}${idxs.length}</span></summary>`;
     if (current && current.cat === 'a' && current.family === f) d.open = true;
-    const fill = () => { if (d.dataset.filled) return; d.dataset.filled = 1; idxs.forEach((i) => d.append(rowEl('a', i))); };
+    const fill = () => { if (d.dataset.filled) return; d.dataset.filled = 1; idxs.slice().sort((a, b) => lastG(b) - lastG(a)).forEach((i) => d.append(rowEl('a', i))); };
     d.addEventListener('toggle', () => d.open && fill());
     if (d.open) fill();
     frag.append(d);
@@ -307,18 +394,18 @@ function renderList() {
 }
 
 function renderBranches() {
-  $('#tabnote').textContent = 'Pick an opening. The board plays a different book reply each run, steering you to branches you have not cleared yet.';
+  $('#tabnote').textContent = 'The board plays replies as often as masters do, so you learn the lines you will actually meet first.';
   const list = $('#list');
   const idx = new Map(DATA.basic.map((r, i) => [r[0], i]));
   const common = COMMON.filter((n) => idx.has(n));
-  const rest = DATA.basic.map((r) => r[0]).filter((n) => !common.includes(n) && tree(n).leaves.length > 1);
+  const rest = DATA.basic.map((r) => r[0]).filter((n) => !common.includes(n) && tree(n, 'all').leaves.length > 1);
   const row = (n) => {
-    const t = tree(n), total = t.leaves.length, done = total - openLeaves(t);
+    const t = tree(n), total = t.leaves.length, done = total - openLeaves(t), cov = coverage(t);
     const b = document.createElement('button');
     b.className = 'row';
-    b.innerHTML = `<span class="nm">${escapeHtml(n)}</span><span class="eco">${done ? done + ' / ' : ''}${total}</span>
-      <span class="sm">${total} ${total === 1 ? 'branch' : 'branches'}${done ? `, ${done} cleared` : ''}</span>
-      ${done ? `<span class="bar"><i style="width:${(done / total * 100).toFixed(1)}%"></i></span>` : ''}`;
+    b.innerHTML = `<span class="nm">${escapeHtml(n)}</span><span class="eco">${done ? pctTxt(cov) : ''}</span>
+      <span class="sm">${total} main ${total === 1 ? 'line' : 'lines'}${done ? `, ${done} cleared, ${pctTxt(cov)} of master games covered` : ''}</span>
+      <span class="bar"><i style="width:${(cov * 100).toFixed(1)}%"></i></span>`;
     b.addEventListener('click', () => { location.hash = `t/${idx.get(n)}`; });
     return b;
   };
@@ -338,7 +425,7 @@ function rowEl(cat, i, fullName) {
   if (cat === 'a' && !fullName) label = e.name.includes(':') ? e.name.split(':').slice(1).join(':').trim() : 'Main line';
   const sub = cat === 'b'
     ? `${plies(e.line.length)}${e.count > 1 ? `, ${e.count} variations in Advanced` : ''}`
-    : plies(e.line.length);
+    : plies(e.line.length) + (e.games ? `, ${fmtGames(e.games)} master games` : '');
   b.innerHTML = `<span class="nm${learned.has(key(cat, i)) ? ' done' : ''}">${escapeHtml(label)}</span><span class="eco">${e.eco}</span><span class="sm">${sub}</span>`;
   b.addEventListener('click', () => { location.hash = `${cat}/${i}`; });
   return b;
@@ -371,8 +458,8 @@ function showDesk() {
   if (window.matchMedia('(max-width: 800px)').matches) window.scrollTo(0, 0);
 }
 function hideExtras() {
-  setControls({ undo: false, study: false, more5: false, godrill: false, gobranch: false });
-  $('#now').hidden = true; $('#book').hidden = true;
+  setControls({ undo: false, study: false, more5: false, godrill: false, gobranch: false, scope: false, levels: false, addmissed: false, again: false });
+  $('#now').hidden = true; $('#book').hidden = true; $('#hud').hidden = true;
 }
 function setControls(o) { for (const [id, on] of Object.entries(o)) $('#' + id).hidden = !on; }
 function markRow() {
@@ -418,7 +505,8 @@ function restart() {
   Object.assign(st, { idx: 0, sel: null, last: null, hint: null, misses: 0, mistakes: 0, done: false, busy: false, anim: null });
   const sideName = st.side === 'w' ? 'White' : 'Black';
   const yours = current.line.filter((_, k) => (k % 2 === 0) === (st.side === 'w')).length;
-  $('#ometa').textContent = `${st.guided ? 'New line. ' : ''}ECO ${current.eco}. You play ${sideName}, ${plies(yours)} to find.`;
+  const kind = current.cat === 'b' ? 'New opening' : 'New variation';
+  $('#ometa').textContent = `${st.guided ? kind + '. ' : ''}ECO ${current.eco}. You play ${sideName}, ${plies(yours)} to find${current.games ? `, ${fmtGames(current.games)} master games` : ''}.`;
   buildCoords();
   if (yours === 0) { st.done = true; render(); say('This line has no moves for this side. Switch sides to practice it.'); return; }
   if (st.side === 'b') { st.busy = true; render(); say('White moves first.'); setTimeout(reply, 500); }
@@ -507,10 +595,10 @@ function openQuiz(cat, i, m = 'name') {
   st.side = current.side; st.guided = false;
   hideExtras();
   showDesk();
-  if (m === 'drill') drillLabel(); else showSessionLabel();
+  if (m !== 'drill') showSessionLabel();
   $('#oname').textContent = 'Which opening is this?';
   $('#ometa').textContent = 'Watch the moves, then pick the name.';
-  setControls({ hint: false, restart: false, flip: false, replay: true, next: false });
+  setControls({ hint: false, restart: false, flip: false, replay: m !== 'drill', next: false, levels: false, addmissed: false, again: false, scope: false });
   $('#next').textContent = 'Continue';
   buildCoords();
   const opts = shuffle([key(cat, i), ...distractors(cat, i)]);
@@ -527,18 +615,20 @@ function openQuiz(cat, i, m = 'name') {
   box.hidden = false;
   box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => answer(b.dataset.k)));
   playOut();
+  if (m === 'drill') { box.querySelectorAll('button').forEach((b) => { b.disabled = false; }); say('Name it as soon as you know it.'); }
+  else $('#hud').hidden = true;
 }
 function playOut() {
   clearTimeout(quiz.timer);
   st.game = new Chess();
   Object.assign(st, { idx: 0, sel: null, last: null, hint: null, done: true, anim: null });
   render();
-  say('Watch.');
+  if (mode !== 'drill') say('Watch.');
   const step = () => {
     if (mode !== 'name' && mode !== 'drill') return;
     if (st.idx >= current.line.length) {
       if (!quiz.answered) {
-        say('Which opening is this?');
+        if (mode !== 'drill') say('Which opening is this?');
         $('#choices').querySelectorAll('button').forEach((b) => { b.disabled = false; });
         $('#choices').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
       }
@@ -563,14 +653,7 @@ function answer(k) {
   $('#oname').textContent = current.name;
   $('#ometa').textContent = `ECO ${current.eco}.`;
   const ok = k === right;
-  if (mode === 'drill') {
-    drill.streak = ok ? drill.streak + 1 : 0;
-    if (drill.streak > drillBest) { drillBest = drill.streak; store('fl-drill-best', drillBest); }
-    drillLabel();
-    say(ok ? `Right. Streak: ${drill.streak}.` : 'Not this one. Streak back to 0.', !ok);
-    setControls({ replay: false, next: true });
-    return;
-  }
+  if (mode === 'drill') { drillAnswer(ok, k); return; }
   finishCard(ok ? 2 : 0);
   say(ok ? `Right. Next name check in ${daysText(srs.cards['n:' + right].int)}.` : 'Not this time. It comes back later in this session.', !ok);
   setControls({ replay: false, next: true });
@@ -715,7 +798,7 @@ board.addEventListener('pointerup', endDrag);
 board.addEventListener('pointercancel', endDrag);
 
 // ---------- branch training ----------
-let tr = null; // {fam, root, node, study}
+let tr = null; // {fam, fi, root, node, study, scope}
 function walkTo(moves) {
   let n = tr.root;
   for (const m of moves) {
@@ -725,83 +808,113 @@ function walkTo(moves) {
   }
   return n;
 }
+function share(parent, child) {
+  const tot = [...parent.kids.values()].reduce((a, c) => a + c.g, 0);
+  return tot ? child.g / tot : 0;
+}
 function openTree(fi) {
   mode = 'tree';
   const [fam, eco, , side] = DATA.basic[fi];
-  tr = { fam, fi, root: tree(fam), node: null, study: tr && tr.fam === fam ? tr.study : false };
+  const keep = tr && tr.fam === fam;
+  tr = { fam, fi, scope: keep ? tr.scope : 'main', study: keep ? tr.study : false, root: null, node: null };
+  tr.root = tree(fam, tr.scope);
   current = { cat: 'b', i: fi, name: fam, eco, line: [], side, family: fam };
   st.side = side; st.guided = false;
   showDesk();
   $('#session').hidden = true;
   $('#choices').hidden = true;
+  $('#hud').hidden = true;
   startRun();
+}
+function treeMeta() {
+  const total = tr.root.leaves.length, left = openLeaves(tr.root);
+  return `${tr.scope === 'main' ? 'Main lines' : 'All lines'}: ${total - left} of ${total} cleared, ${pctTxt(coverage(tr.root))} of master games covered.`;
 }
 function startRun() {
   st.game = new Chess();
   Object.assign(st, { idx: 0, sel: null, last: null, hint: null, misses: 0, mistakes: 0, done: false, busy: false, anim: null });
+  tr.root = tree(tr.fam, tr.scope);
   tr.node = tr.root;
-  const total = tr.root.leaves.length, left = openLeaves(tr.root);
   $('#oname').textContent = tr.fam;
-  $('#ometa').textContent = tr.study
-    ? `Study mode. Tap a book move below, or play it on the board, for either side.`
-    : `You play ${st.side === 'w' ? 'White' : 'Black'}. ${total - left} of ${total} branches cleared.`;
+  $('#ometa').textContent = tr.study ? 'Study mode. Tap a book move below, or play it on the board, for either side.'
+    : `You play ${st.side === 'w' ? 'White' : 'Black'}. ${treeMeta()}`;
   $('#now').hidden = false;
-  setControls({ hint: !tr.study, restart: false, flip: !tr.study, replay: false, next: false, undo: tr.study, study: true, more5: false, godrill: false, gobranch: false });
-  $('#study').textContent = tr.study ? 'Test me' : 'Study mode';
+  setControls({ hint: !tr.study, restart: false, flip: !tr.study, replay: false, next: false, undo: tr.study, study: true, scope: true, more5: false, godrill: false, gobranch: false, levels: false, addmissed: false, again: false });
+  $('#study').textContent = tr.study ? 'Test me' : 'Study';
+  $('#scope').textContent = tr.scope === 'main' ? 'All lines' : 'Main lines';
   $('#next').textContent = 'Next branch';
   buildCoords();
   treeStep();
 }
-function treeStep() {
+function treeStep(msg) {
   const n = tr.node;
   if (!n.kids.size) return treeFinish();
-  if (tr.study) { say(st.game.history().length ? 'Pick the next move.' : 'Pick a first move.'); renderBook(); render(); return; }
+  if (tr.study) { say(msg || (st.game.history().length ? 'Pick the next move.' : 'Pick a first move.')); renderBook(); render(); return; }
   $('#book').hidden = true;
-  if (st.game.turn() !== st.side) { st.busy = true; render(); setTimeout(treeReply, st.game.history().length ? 420 : 500); }
-  else { if (!st.mistakes || !$('#status').classList.contains('err')) say(n.kids.size > 1 ? `Your move. ${n.kids.size} book moves are possible here.` : 'Your move.'); render(); }
+  if (st.game.turn() !== st.side) {
+    st.busy = true; render();
+    if (msg) say(msg);
+    setTimeout(treeReply, st.game.history().length ? 450 : 500);
+  } else {
+    const opts = n.kids.size > 1 ? ` ${n.kids.size} book moves here.` : '';
+    say((msg ? msg + ' ' : '') + 'Your move.' + opts);
+    render();
+  }
 }
 function pickChild(n) {
   const kids = [...n.kids.entries()];
-  const w = kids.map(([, c]) => openLeaves(c) + 0.35);
+  const w = kids.map(([, c]) => (Math.pow(c.g + 1, 0.85)) * (openLeaves(c) ? 1 : 0.15));
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let k = 0; k < kids.length; k++) { r -= w[k]; if (r <= 0) return kids[k]; }
   return kids[kids.length - 1];
 }
 function treeReply() {
   if (mode !== 'tree' || st.done) return;
-  const [san, child] = pickChild(tr.node);
+  const parent = tr.node;
+  const [san, child] = pickChild(parent);
   const m = st.game.move(san);
   tr.node = child; st.last = [m.from, m.to]; st.anim = [m.from, m.to]; st.busy = false;
-  treeStep();
+  const p = share(parent, child);
+  treeStep(parent.kids.size > 1 ? `${m.san}, played in ${pctTxt(p)} of master games.` : '');
 }
 function treeMove(mv) {
-  const k = [...tr.node.kids.keys()].find((x) => strip(x) === strip(mv.san));
+  const parent = tr.node;
+  const k = [...parent.kids.keys()].find((x) => strip(x) === strip(mv.san));
   if (k) {
-    tr.node = tr.node.kids.get(k);
+    const child = parent.kids.get(k);
+    const p = share(parent, child);
+    tr.node = child;
     st.last = [mv.from, mv.to]; st.sel = null; st.hint = null; st.misses = 0;
     $('#status').classList.remove('err');
-    treeStep();
+    let msg = 'Correct.';
+    if (parent.kids.size > 1) {
+      const top = [...parent.kids.entries()].sort((a, b) => b[1].g - a[1].g)[0];
+      msg = top[1] === child ? `Correct, the main move (${pctTxt(p)} of games).` : `Book move, played in ${pctTxt(p)} of games. The main move here is ${top[0]}.`;
+    }
+    treeStep(msg);
     return;
   }
   const h = st.game.history();
   st.game.undo(); st.anim = null;
+  const inAll = PREFIX.has(h.join(' '));
+  const other = inAll ? nameAt(h) : null;
   st.misses++; st.mistakes++; st.sel = null; st.bad = mv.to;
-  const other = PREFIX.has(h.join(' ')) ? nameAt(h) : null;
   if (st.misses >= 2) { const [, , m] = bestChild(); st.hint = [m.from]; }
   if (other && !other.startsWith(tr.fam)) say(`${mv.san} is book, but it turns this into the ${other}. Stay in the ${tr.fam}.`, true);
+  else if (inAll && tr.scope === 'main') say(`${mv.san} is a rare sideline, outside the main lines. Play a main move.`, true);
   else if (st.misses >= 2) say(`${mv.san} is not a book move here. The piece on ${st.hint[0]} moves next.`, true);
   else say(`${mv.san} is not a book move here. Try again.`, true);
   render(); st.bad = null;
 }
 function bestChild() {
-  const kids = [...tr.node.kids.entries()].sort((a, b) => openLeaves(b[1]) - openLeaves(a[1]) || b[1].leaves.length - a[1].leaves.length);
+  const kids = [...tr.node.kids.entries()].sort((a, b) => (openLeaves(b[1]) > 0) - (openLeaves(a[1]) > 0) || b[1].g - a[1].g);
   const [san, c] = kids[0];
   return [san, c, new Chess(st.game.fen()).move(san)];
 }
 function treeHint() {
   const [, , m] = bestChild();
   st.hint = [m.from, m.to]; st.mistakes += 2; st.sel = null;
-  say(`One book move is ${m.san}. Play it on the board.`);
+  say(`A good move here is ${m.san}. Play it on the board.`);
   render();
 }
 function treeFinish() {
@@ -810,14 +923,15 @@ function treeFinish() {
   const nm = DATA.advanced[i][0];
   $('#book').hidden = true;
   if (tr.study) { say(`End of this branch: ${nm}. Take back to explore another.`); render(); return; }
+  const before = coverage(tr.root);
   const fresh = st.mistakes === 0 && !cleared.has(i);
-  if (st.mistakes === 0) { cleared.add(i); saveCleared(); learned.add('a' + i); saveLearned(); }
-  const total = tr.root.leaves.length, left = openLeaves(tr.root);
+  if (st.mistakes === 0) { cleared.add(i); saveCleared(); learned.add('a' + i); saveLearned(); markDay(); }
+  const gain = coverage(tr.root) - before;
   say(st.mistakes === 0
-    ? `${fresh ? 'Branch cleared' : 'Clean run'}: ${nm}. ${total - left} of ${total} cleared.`
+    ? `${fresh ? 'Branch cleared' : 'Clean run'}: ${nm}.${gain > 0.0005 ? ` Coverage up ${pctTxt(gain)}.` : ''}`
     : `Reached ${nm} with ${st.mistakes} ${st.mistakes === 1 ? 'slip' : 'slips'}. Play it clean to clear it.`, false);
-  $('#ometa').textContent = `You play ${st.side === 'w' ? 'White' : 'Black'}. ${total - left} of ${total} branches cleared.`;
-  setControls({ hint: false, next: true });
+  $('#ometa').textContent = `You play ${st.side === 'w' ? 'White' : 'Black'}. ${treeMeta()}`;
+  setControls({ hint: false, flip: false, next: true });
   render();
 }
 function renderBook() {
@@ -825,11 +939,12 @@ function renderBook() {
   const h = st.game.history();
   const n = tr.node;
   const no = Math.floor(h.length / 2) + 1 + (h.length % 2 ? '…' : '.');
-  const kids = [...n.kids.entries()].sort((a, b) => b[1].leaves.length - a[1].leaves.length);
-  box.innerHTML = `<p>Book moves for ${st.game.turn() === 'w' ? 'White' : 'Black'}</p>` + kids.map(([san, c]) => {
+  const kids = [...n.kids.entries()].sort((a, b) => b[1].g - a[1].g || b[1].leaves.length - a[1].leaves.length);
+  box.innerHTML = `<p>Book moves for ${st.game.turn() === 'w' ? 'White' : 'Black'}, most played first</p>` + kids.map(([san, c]) => {
     const nm = nameAt([...h, san]) || tr.fam;
     const short = nm.startsWith(tr.fam + ':') ? nm.slice(tr.fam.length + 1).trim() : nm;
-    return `<button data-san="${escapeHtml(san)}"><span class="mv">${no} ${escapeHtml(san)}</span><span>${escapeHtml(short)}</span><span class="lines">${c.leaves.length} ${c.leaves.length === 1 ? 'line' : 'lines'}</span></button>`;
+    const p = share(n, c);
+    return `<button data-san="${escapeHtml(san)}"><span class="mv">${no} ${escapeHtml(san)}</span><span>${escapeHtml(short)}</span><span class="pct">${pctTxt(p)}</span><span class="barcell"><i style="width:${(p * 100).toFixed(1)}%"></i></span></button>`;
   }).join('');
   box.hidden = false;
   box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
@@ -840,19 +955,143 @@ function renderBook() {
 }
 
 // ---------- name drill ----------
-let drill = { streak: 0, last: [] };
-function drillLabel() {
-  $('#session').hidden = false;
-  $('#session').textContent = `Name drill. Streak ${drill.streak}, best ${drillBest}.`;
+const LEVELS = {
+  easy: { label: 'Openings', about: 'The common openings by their first moves.' },
+  medium: { label: 'Variations', about: 'The most played variations of common openings.' },
+  hard: { label: 'Deep cuts', about: 'Any named line masters have played.' },
+};
+const ROUND = 10;
+let drill = { level: 'easy', q: 0, score: 0, combo: 0, missed: [], marks: [], last: [], t0: 0 };
+const drillBestOf = (lv) => (drillBest && typeof drillBest === 'object' ? drillBest[lv] || 0 : 0);
+function drillPool(level) {
+  const bIdx = new Map(DATA.basic.map((r, i) => [r[0], i]));
+  const common = COMMON.filter((n) => bIdx.has(n));
+  if (level === 'easy') return common.map((n) => 'b' + bIdx.get(n));
+  const fams = new Set(common);
+  const lines = DATA.advanced.map((r, i) => i).filter((i) => {
+    const r = DATA.advanced[i];
+    if (!r[0].includes(':')) return false;
+    if (level === 'medium') return fams.has(r[0].split(':')[0]) && !r[0].includes(',') && lastG(i) > 0;
+    return lastG(i) >= 15;
+  }).sort((a, b) => lastG(b) - lastG(a));
+  return lines.slice(0, level === 'medium' ? 120 : 700).map((i) => 'a' + i);
 }
-function openDrill() {
-  const mine = Object.keys(srs.cards).filter((id) => id[0] === 'p').map((id) => id.slice(2));
-  const base = NEW_ORDER.slice(0, 80);
-  let pool = mine.length >= 8 && Math.random() < 0.7 ? mine : base;
-  pool = pool.filter((k) => !drill.last.includes(k));
-  const k = pool[Math.floor(Math.random() * pool.length)];
-  drill.last = [k, ...drill.last].slice(0, 6);
+function openDrillMenu() {
+  mode = 'drillmenu'; current = null;
+  hideExtras(); showDesk();
+  $('#session').hidden = true; $('#hud').hidden = true; $('#book').hidden = true;
+  $('#oname').textContent = 'Name drill';
+  $('#ometa').textContent = `${ROUND} questions a round. Answer while the moves are still playing for bonus points. Streaks multiply your score.`;
+  st.side = 'w'; buildCoords();
+  st.game = new Chess(); st.done = true; st.last = null; st.hint = null; st.sel = null;
+  render();
+  say('Pick a level.');
+  const box = $('#choices');
+  box.innerHTML = `<div class="levels">${Object.entries(LEVELS).map(([k, v]) =>
+    `<button data-lv="${k}"><b>${v.label}</b><span class="best">${drillBestOf(k) ? 'Best ' + drillBestOf(k).toLocaleString('en') : 'Not played'}</span><small>${v.about}</small></button>`).join('')}</div>`;
+  box.hidden = false;
+  box.querySelectorAll('[data-lv]').forEach((b) => b.addEventListener('click', () => startDrill(b.dataset.lv)));
+  setControls({ hint: false, restart: false, flip: false, replay: false, next: false, levels: false, addmissed: false, again: false });
+}
+function startDrill(level) {
+  drill = { level, q: 0, score: 0, combo: 0, missed: [], marks: [], last: [], t0: 0, pool: drillPool(level) };
+  nextDrill();
+}
+function nextDrill() {
+  if (drill.q >= ROUND) return drillEnd();
+  const pool = drill.pool.filter((k) => !drill.last.includes(k));
+  // lean on popular lines but keep variety
+  const pickIdx = Math.floor(Math.pow(Math.random(), 1.6) * pool.length);
+  const k = pool[pickIdx];
+  drill.last = [k, ...drill.last].slice(0, 15);
+  drill.q++;
   openQuiz(k[0], +k.slice(1), 'drill');
+  drill.t0 = performance.now();
+  drillHud();
+}
+function drillHud() {
+  const mult = comboMult();
+  const pips = Array.from({ length: ROUND }, (_, i) => `<i class="${drill.marks[i] === true ? 'ok' : drill.marks[i] === false ? 'no' : ''}"></i>`).join('');
+  $('#hud').innerHTML = `<div><b>${drill.score.toLocaleString('en')}</b><span>score</span></div>
+    <div><b>${drill.combo}</b><span>streak</span></div><div><b>×${mult}</b><span>multiplier</span></div>`;
+  $('#hud').hidden = false;
+  $('#session').hidden = false;
+  $('#session').innerHTML = `${LEVELS[drill.level].label}, question ${Math.min(drill.q, ROUND)} of ${ROUND}<span class="pips drillpips">${pips}</span>`;
+}
+const comboMult = () => Math.min(3, 1 + Math.floor(drill.combo / 3) * 0.5);
+function drillAnswer(ok, k) {
+  const right = key(current.cat, current.i);
+  const playMs = current.line.length * 650 + 500;
+  const el = performance.now() - drill.t0;
+  if (ok) {
+    const bonus = Math.max(0, Math.round(100 * (1 - el / (playMs + 2500))));
+    const pts = Math.round((100 + bonus) * comboMult());
+    drill.score += pts; drill.combo++;
+    drill.marks.push(true);
+    say(`Right. +${pts}${bonus > 40 ? ', quick' : ''}${comboMult() > 1 ? ` (×${comboMult()} streak)` : ''}.`);
+  } else {
+    drill.combo = 0; drill.marks.push(false);
+    drill.missed.push(right);
+    say(`It was ${current.name}.`, true);
+  }
+  markDay();
+  drillHud();
+  const sc = $('#hud b'); if (sc) sc.classList.add('gain');
+  $('#next').textContent = drill.q >= ROUND ? 'See results' : 'Next';
+  setControls({ replay: false, next: true });
+  // show the full line
+  clearTimeout(quiz.timer);
+  if (st.idx < current.line.length) {
+    for (; st.idx < current.line.length; st.idx++) { const m = st.game.move(current.line[st.idx]); st.last = [m.from, m.to]; }
+    render();
+  }
+}
+function drillEnd() {
+  mode = 'drillend';
+  const lv = drill.level;
+  const prev = drillBestOf(lv);
+  const best = Math.max(prev, drill.score);
+  drillBest = Object.assign(typeof drillBest === 'object' && drillBest ? drillBest : {}, { [lv]: best });
+  store('fl-drill-best', drillBest);
+  const right = drill.marks.filter(Boolean).length;
+  $('#oname').textContent = `${drill.score.toLocaleString('en')} points`;
+  $('#ometa').textContent = `${right} of ${ROUND} right on ${LEVELS[lv].label}. ${drill.score > prev ? (prev ? 'New best score.' : 'First score on this level.') : `Best is ${best.toLocaleString('en')}.`}`;
+  $('#choices').hidden = true; $('#now').hidden = true;
+  drillHud();
+  $('#session').hidden = true;
+  say(right === ROUND ? 'Perfect round.' : right >= 7 ? 'Strong round.' : 'The ones you missed are listed below.');
+  const box = $('#book');
+  box.innerHTML = drill.missed.length ? `<p>Missed this round</p><ul class="missed">${drill.missed.map((k) => {
+    const e = fromKey(k);
+    const mv = e.line.map((m, j) => (j % 2 ? m : `${j / 2 + 1}. ${m}`)).join(' ');
+    return `<li>${escapeHtml(e.name)}<span>${escapeHtml(mv)}</span></li>`;
+  }).join('')}</ul>` : '';
+  box.hidden = !drill.missed.length;
+  $('#addmissed').textContent = `Add ${drill.missed.length} to daily practice`;
+  setControls({ hint: false, restart: false, flip: false, replay: false, next: false, levels: true, addmissed: drill.missed.length > 0, again: true });
+}
+function addMissed() {
+  let n = 0;
+  for (const k of drill.missed) {
+    const id = 'p:' + k;
+    if (!srs.cards[id]) { srs.cards[id] = { int: 0, ease: 2.4, reps: 0, lapses: 0, due: today() }; n++; }
+    else { srs.cards[id].due = Math.min(srs.cards[id].due, today()); n++; }
+  }
+  saveSrs();
+  say(`${n} ${n === 1 ? 'line' : 'lines'} added. They are waiting in Today.`);
+  setControls({ addmissed: false });
+}
+
+// ---------- day streak ----------
+function markDay() {
+  const days = new Set(load('fl-days', []));
+  if (!days.has(today())) { days.add(today()); store('fl-days', [...days].slice(-400)); }
+}
+function dayStreak() {
+  const days = new Set(load('fl-days', []));
+  let d = days.has(today()) ? today() : today() - 1, n = 0;
+  while (days.has(d)) { n++; d--; }
+  return n;
 }
 
 // ---------- controls ----------
@@ -870,7 +1109,7 @@ $('#replay').addEventListener('click', () => { if (quiz && !quiz.answered) playO
 $('#next').addEventListener('click', () => {
   if (mode === 'play' || mode === 'name') { nextCard(); return; }
   if (mode === 'tree') { startRun(); return; }
-  if (mode === 'drill') { openDrill(); return; }
+  if (mode === 'drill') { nextDrill(); return; }
   const len = current.cat === 'b' ? DATA.basic.length : DATA.advanced.length;
   location.hash = `${current.cat}/${(current.i + 1) % len}`;
 });
@@ -885,6 +1124,10 @@ $('#study').addEventListener('click', () => { tr.study = !tr.study; startRun(); 
 $('#more5').addEventListener('click', () => goMore('more5'));
 $('#godrill').addEventListener('click', () => goMore('drill'));
 $('#gobranch').addEventListener('click', () => goMore('branches'));
+$('#scope').addEventListener('click', () => { tr.scope = tr.scope === 'main' ? 'all' : 'main'; startRun(); });
+$('#levels').addEventListener('click', openDrillMenu);
+$('#again').addEventListener('click', () => startDrill(drill.level));
+$('#addmissed').addEventListener('click', addMissed);
 $('#random').addEventListener('click', () => {
   const cat = tab === 'basic' ? 'b' : 'a';
   const arr = tab === 'basic' ? DATA.basic : DATA.advanced;
@@ -909,7 +1152,7 @@ function route() {
     return;
   }
   session = null;
-  if (location.hash === '#drill') { drill = { streak: 0, last: [] }; openDrill(); return; }
+  if (location.hash === '#drill') { openDrillMenu(); return; }
   const tm = location.hash.match(/^#t\/(\d+)$/);
   if (tm && DATA.basic[+tm[1]]) { if (tab !== 'branches') setTab('branches'); openTree(+tm[1]); return; }
   const m = location.hash.match(/^#([ba])\/(\d+)$/);
@@ -928,7 +1171,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
-fetch('openings.json?v=1796587977').then((r) => r.json()).then((d) => {
+fetch('openings.json?v=1796590905').then((r) => r.json()).then((d) => {
   DATA = d;
   buildNewOrder();
   buildGlobal();
