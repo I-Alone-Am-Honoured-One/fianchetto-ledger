@@ -578,6 +578,7 @@ function openLine(cat, i, m = 'free', guided = false) {
 }
 
 function close() {
+  $('#modal').hidden = true;
   current = null; mode = 'free'; hideExtras();
   document.body.classList.remove('playing');
   $('#desk').hidden = true;
@@ -1105,17 +1106,19 @@ function askHelp() {
   current = null;
   buildCoords(); render();
   rouletteLabel();
-  $('#oname').textContent = 'Need help this session?';
-  $('#ometa').textContent = 'You will be asked again next time you open the site.';
+  $('#oname').textContent = tr.fam;
+  $('#ometa').textContent = '';
   say('');
   setControls({ hint: false, restart: false, flip: false, next: false, retry: false, undo: false });
-  const box = $('#choices');
-  box.innerHTML = `<div class="levels">
-    <button data-help="1"><b>Yes, show me new branches</b><small>The first time a branch comes up, its moves are marked once. Then you play it from memory.</small></button>
-    <button data-help="0"><b>No, straight from memory</b><small>No walkthrough. Show move is still there if you get stuck, but it counts as a miss.</small></button></div>`;
-  box.hidden = false;
-  box.querySelectorAll('[data-help]').forEach((b) => b.addEventListener('click', () => { rt.help = b.dataset.help === '1'; box.hidden = true; spin(); }));
+  const m = $('#modal');
+  m.hidden = false;
+  m.querySelector('[data-help="1"]').focus();
 }
+document.querySelectorAll('#modal [data-help]').forEach((b) => b.addEventListener('click', () => {
+  rt.help = b.dataset.help === '1';
+  $('#modal').hidden = true;
+  if (mode === 'roulette' && tr) spin();
+}));
 function rouletteLabel() {
   const t = tree(tr.fam, 'main');
   $('#session').hidden = false;
@@ -1391,7 +1394,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
-fetch('openings.json?v=1796681439').then((r) => r.json()).then((d) => {
+fetch('openings.json?v=1796681656').then((r) => r.json()).then((d) => {
   DATA = d;
   buildNewOrder();
   buildGlobal();

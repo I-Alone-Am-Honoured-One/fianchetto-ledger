@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1796681439">
+<link rel="stylesheet" href="style.css?v=1796681656">
 </head>
 <body>
 <div class="app">
@@ -95,6 +95,15 @@
     </div>
   </main>
 </div>
-<script type="module" src="app.js?v=1796681439"></script>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modaltitle">
+  <div class="sheet">
+    <h2 id="modaltitle">Need help this session?</h2>
+    <p>When a branch you have never cleared comes up, should the board show you its moves once first?</p>
+    <button class="btn primary" data-help="1">Yes, show me new branches</button>
+    <button class="btn" data-help="0">No, straight from memory</button>
+    <p class="small">You will be asked again next time the page loads.</p>
+  </div>
+</div>
+<script type="module" src="app.js?v=1796681656"></script>
 </body>
 </html>

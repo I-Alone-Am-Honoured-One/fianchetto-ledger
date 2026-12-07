@@ -278,3 +278,9 @@ details.settings p { font-size: 14px; color: var(--ink-soft); }
 @media (max-width: 800px) { .nav button { font-size: 14.5px; } .modes { margin-top: 0; } }
 .controls:not(:has(.btn:not([hidden]))) { display: none; }
 .brief { border-top: 0; padding-top: 0; }
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(34, 30, 25, .55); display: grid; place-items: center; padding: 20px; }
+.modal .sheet { background: var(--paper); border: 3px double var(--ink); padding: 22px 20px 16px; max-width: 420px; width: 100%; display: grid; gap: 10px; }
+.modal h2 { margin: 0; font-size: 26px; font-weight: 400; line-height: 1.15; }
+.modal p { margin: 0 0 6px; font-size: 16px; }
+.modal .btn { width: 100%; font-size: 17px; padding: 13px; min-height: 50px; }
+.modal .small { font-size: 13px; color: var(--ink-soft); font-style: italic; margin: 4px 0 0; }
