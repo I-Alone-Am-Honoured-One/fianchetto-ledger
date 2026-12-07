@@ -259,3 +259,22 @@ details.fam .row { padding-left: 22px; }
 .drillpips i { width: 9px; height: 9px; border: 1px solid var(--ink); border-radius: 50%; }
 .drillpips i.ok { background: var(--ink); }
 .drillpips i.no { background: var(--red); border-color: var(--red); }
+
+/* branch modes, counters brief */
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--ink); border-radius: 2px; margin: -4px 0 14px; max-width: 560px; }
+.modes button { background: none; border: 0; padding: 8px 4px; cursor: pointer; font-size: 15px; }
+.modes button + button { border-left: 1px solid var(--rule); }
+.modes button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.brief { border-top: 1px solid var(--rule); padding-top: 4px; }
+.brief dl { margin: 0; display: grid; gap: 8px; }
+.brief dt { font-size: 13px; font-style: italic; color: var(--ink-soft); }
+.brief dd { margin: 0; font-size: 15.5px; line-height: 1.45; }
+.brief .tip { padding: 8px 10px; background: var(--sheet); border-left: 3px solid var(--ink); }
+.spin #oname { color: var(--ink-soft); }
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+details.settings { margin-top: 22px; border-top: 1px solid var(--rule); padding-top: 10px; font-size: 15px; }
+details.settings summary { cursor: pointer; color: var(--ink-soft); font-style: italic; }
+details.settings p { font-size: 14px; color: var(--ink-soft); }
+@media (max-width: 800px) { .nav button { font-size: 14.5px; } .modes { margin-top: 0; } }
+.controls:not(:has(.btn:not([hidden]))) { display: none; }
+.brief { border-top: 0; padding-top: 0; }

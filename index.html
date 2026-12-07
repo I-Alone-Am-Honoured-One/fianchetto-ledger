@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1796591177">
+<link rel="stylesheet" href="style.css?v=1796681249">
 </head>
 <body>
 <div class="app">
@@ -20,7 +20,8 @@
     <nav class="nav" role="tablist" aria-label="Sections">
       <button role="tab" data-nav="today" aria-selected="true">Today</button>
       <button role="tab" data-nav="branches" aria-selected="false">Branches</button>
-      <button role="tab" data-nav="openings" aria-selected="false">Openings</button>
+      <button role="tab" data-nav="counters" aria-selected="false">Counters</button>
+      <button role="tab" data-nav="openings" aria-selected="false">Library</button>
     </nav>
     <section class="index" aria-label="Openings">
       <p class="tabnote" id="tabnote"></p>
@@ -54,6 +55,11 @@
           <p class="meta" id="ometa"></p>
         </div>
       </div>
+      <div class="modes" id="modes" hidden>
+        <button data-mode="roulette" aria-pressed="true">Roulette</button>
+        <button data-mode="free" aria-pressed="false">Free run</button>
+        <button data-mode="study" aria-pressed="false">Study</button>
+      </div>
       <div class="stage">
         <div class="boardwrap">
           <div class="ranks" aria-hidden="true"></div>
@@ -63,6 +69,7 @@
         <div class="info">
           <p class="status" id="status"></p>
           <div class="hud" id="hud" hidden></div>
+          <div class="brief" id="brief" hidden></div>
           <p class="now" id="now" hidden></p>
           <p class="moves" id="moves"></p>
           <div class="choices" id="choices" hidden></div>
@@ -77,7 +84,7 @@
             <button class="btn" id="more5" hidden>Learn 5 more</button>
             <button class="btn" id="godrill" hidden>Name drill</button>
             <button class="btn" id="gobranch" hidden>Branches</button>
-            <button class="btn" id="scope" hidden>All lines</button>
+            <button class="btn" id="retry" hidden>Retry</button>
             <button class="btn" id="levels" hidden>Levels</button>
             <button class="btn" id="addmissed" hidden>Add missed to daily</button>
             <button class="btn primary" id="again" hidden>Play again</button>
@@ -88,6 +95,6 @@
     </div>
   </main>
 </div>
-<script type="module" src="app.js?v=1796591177"></script>
+<script type="module" src="app.js?v=1796681249"></script>
 </body>
 </html>

@@ -16,6 +16,78 @@ const COMMON = ["Italian Game", "Ruy Lopez", "Sicilian Defense", "French Defense
   "Old Indian Defense", "Ponziani Opening", "Three Knights Opening", "Elephant Gambit", "Latvian Gambit", "Torre Attack",
   "Blackmar-Diemer Gambit", "Nimzo-Larsen Attack", "Polish Opening", "Zukertort Opening", "Hungarian Opening", "Grob Opening"];
 
+// What sub-1000 opponents throw at you, and the answer. Every line was checked with the Lichess cloud engine.
+const COUNTERS = [
+  { id: 'scholar', group: 'You are Black against 1.e4', title: "Scholar's Mate (early Qh5)", side: 'b', line: 'e4 e5 Qh5 Nc6 Bc4 g6 Qf3 Nf6',
+    idea: 'Queen and bishop both aim at f7 for mate on move 4.',
+    plan: 'Nc6 guards e5, g6 kicks the queen, Nf6 blocks it and develops. Then Bg7, castle, and later Nd4 to chase the queen again.',
+    tip: 'An early queen is a target. Every developing move that hits it is a free move for you.' },
+  { id: 'wayward', group: 'You are Black against 1.e4', title: 'Bishop first, then Qf3', side: 'b', line: 'e4 e5 Bc4 Nc6 Qf3 Nf6 Ne2 Bc5',
+    idea: 'The same mate on f7, this time with the queen coming from f3.',
+    plan: 'Nf6 shuts the queen out of f7 and develops. Then Bc5 and castle.',
+    tip: 'Count attackers and defenders on f7 before every move in the first ten.' },
+  { id: 'fried', group: 'You are Black against 1.e4', title: 'Fried Liver (4.Ng5)', side: 'b', line: 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6 Be2 h6 Nf3 e4 Ne5',
+    idea: 'After exd5, if you take back with Nxd5, Nxf7 forks your queen and rook and your king gets hunted.',
+    plan: 'Play Na5 instead, hitting the bishop. Then c6, h6 and e4 kick their pieces around. You give a pawn and get fast development.',
+    tip: 'After 5.exd5, never recapture with the knight.' },
+  { id: 'danish', group: 'You are Black against 1.e4', title: 'Danish Gambit (2.d4 exd4 3.c3)', side: 'b', line: 'e4 e5 d4 exd4 c3 d5 exd5 Qxd5 cxd4 Nc6 Nf3 Bg4',
+    idea: 'They give pawns to open lines and rush their bishops at f7.',
+    plan: 'Strike with d5 right away. Your queen comes to d5 safely, then Nc6 and Bg4 put pressure on d4.',
+    tip: 'Against gambits, hit back in the centre instead of grabbing every pawn.' },
+  { id: 'kingsg', group: 'You are Black against 1.e4', title: "King's Gambit (2.f4)", side: 'b', line: 'e4 e5 f4 d5 exd5 exf4 Nf3 Nf6',
+    idea: 'Open the f-file and attack your king on f7.',
+    plan: 'd5 opens the centre, exf4 keeps a pawn, Nf6 develops and covers d5 and h7.',
+    tip: 'When they push a wing pawn early, answer in the centre.' },
+  { id: 'center', group: 'You are Black against 1.e4', title: 'Center Game (3.Qxd4)', side: 'b', line: 'e4 e5 d4 exd4 Qxd4 Nc6 Qe3 Nf6 Nc3 Bb4',
+    idea: 'Their queen takes over the centre very early.',
+    plan: 'Nc6 hits the queen, Nf6 hits e4, Bb4 pins the knight that defends it. You are ahead in development.',
+    tip: 'Chase an early queen only with moves that also develop.' },
+  { id: 'morra', group: 'In your Sicilian', title: 'Smith-Morra Gambit (3.c3)', side: 'b', line: 'e4 c5 d4 cxd4 c3 Nf6 e5 Nd5',
+    idea: 'They give a pawn for fast development and open files against you.',
+    plan: 'Decline with Nf6, hitting e4. After e5, Nd5 sits in the centre and you get a comfortable game.',
+    tip: 'You never have to accept a gambit.' },
+  { id: 'bowdler', group: 'In your Sicilian', title: 'Early bishop (2.Bc4)', side: 'b', line: 'e4 c5 Bc4 e6 Nc3 Nc6 Nf3 Nf6',
+    idea: 'The bishop aims at f7 the way it does in the Italian.',
+    plan: 'e6 blunts the bishop. Then Nc6 and Nf6. Later d5 gains time by hitting the bishop.',
+    tip: 'One pawn move can shut a bishop out of the game.' },
+  { id: 'grandprix', group: 'In your Sicilian', title: 'Grand Prix Attack (Nc3 and f4)', side: 'b', line: 'e4 c5 Nc3 Nc6 f4 g6 Nf3 Bg7 Bc4 e6',
+    idea: 'A fast kingside attack with f5, then Qe1 and Qh4.',
+    plan: 'Fianchetto with g6 and Bg7, then e6 stops f5 and blunts the bishop on c4. Follow with Nge7 and d5.',
+    tip: 'Block the attacking pawn before it gets to f5.' },
+  { id: 'london', group: 'You are Black against 1.d4', title: 'London System', side: 'b', line: 'd4 d5 Bf4 c5 e3 Nc6 c3 Qb6 Qb3 c4 Qc2 Nf6',
+    idea: 'The same safe setup every game: Bf4, e3, c3, Nf3, Bd3.',
+    plan: 'c5 and Qb6 attack b2 as soon as the bishop leaves c1. If Qb3, c4 kicks the queen. Then Nf6 and Bf5 or Bg4.',
+    tip: 'The London is weak on b2 once its dark bishop has gone to f4.' },
+  { id: 'stafford', group: 'You are White', title: 'Stafford Gambit (3...Nc6)', side: 'w', line: 'e4 e5 Nf3 Nf6 Nxe5 Nc6 Nxc6 dxc6 d3 Bc5 Be2 h5 c3',
+    idea: 'Traps around your king with Bc5, Ng4 and h5. One natural move like h3 or Bg5 can lose on the spot.',
+    plan: 'd3 opens your bishop, Be2 covers g4, c3 prepares d4. Then Nd2, Nf3 and castle. You are a clean pawn up.',
+    tip: 'Never play h3 or Bg5 while their pawn sits on h5.' },
+  { id: 'englund', group: 'You are White', title: 'Englund Gambit (1.d4 e5)', side: 'w', line: 'd4 e5 dxe5 Nc6 Nf3 Qe7 Bf4 Qb4+ Bd2 Qxb2 Nc3 Bb4 Rb1 Qa3 Rb3 Qa5',
+    idea: 'The trap: 6.Bc3?? Bb4 7.Qd2 Bxc3 8.Qxc3 Qc1 is mate.',
+    plan: 'Play Nc3 to cover the bishop, then Rb1 and Rb3 chase their queen. You are up material and faster.',
+    tip: 'When a queen grabs b2, look for Rb1 with tempo.' },
+  { id: 'shilling', group: 'You are White', title: 'Blackburne Shilling (3...Nd4)', side: 'w', line: 'e4 e5 Nf3 Nc6 Bc4 Nd4 Nxd4 exd4 O-O',
+    idea: 'If you grab e5 with Nxe5, Qg5 hits the knight and g2 and can end in a smothered mate.',
+    plan: 'Trade the knight with Nxd4, then castle. Their pawn on d4 is weak.',
+    tip: 'When a pawn looks free, ask what taking it leaves open.' },
+  { id: 'fishing', group: 'You are White', title: 'Fishing Pole (Ng4 and h5)', side: 'w', line: 'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Ng4 h3 h5 d4',
+    idea: 'If you take hxg4, hxg4 opens the h-file and Qh4 mates.',
+    plan: 'Leave the knight. Play d4 (or c3, Re1) and take over the centre.',
+    tip: 'A free piece in front of your castled king is often bait.' },
+  { id: 'copycat', group: 'You are White', title: 'Copycat Petrov (3...Nxe4)', side: 'w', line: 'e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Qe7 Qxe4 d6 d4 dxe5 dxe5',
+    idea: 'They copy your moves. If they answer Qe2 with Nf6??, Nc6+ is a discovered check that wins the queen.',
+    plan: 'Qe2 pins the knight on the e-file. You win back the pawn and end up a pawn ahead.',
+    tip: 'Copying moves fails as soon as one side gets a check on the open file.' },
+  { id: 'damiano', group: 'You are White', title: 'Damiano Defense (2...f6)', side: 'w', line: 'e4 e5 Nf3 f6 Nxe5 fxe5 Qh5+ Ke7 Qxe5+ Kf7 Bc4+ d5 Bxd5+ Kg6',
+    idea: 'They think f6 protects e5, but it opens their king.',
+    plan: 'Sacrifice with Nxe5. After fxe5, Qh5+ drags the king out and you win back the piece with a huge attack.',
+    tip: 'An early f-pawn move weakens the king. Look for checks on h5.' },
+  { id: 'qhearly', group: 'You are White', title: 'Black queen out early (3...Qf6)', side: 'w', line: 'e4 e5 Nf3 Nc6 Bc4 Qf6 Nc3 Nge7 d3',
+    idea: 'Cheap threats on f2 with the queen and a bishop on c5.',
+    plan: 'Develop normally with Nc3 and d3. Later Bg5 or Nd5 hit the queen with tempo.',
+    tip: 'Do not chase the queen with pawns. Develop, and let it get in the way.' },
+];
+
 let DATA = null;
 let tab = 'today';
 let current = null; // {cat, i, name, eco, line[], side, family}
@@ -307,24 +379,20 @@ function renderToday() {
   box.innerHTML = `
     <div class="streak"><b>${dayStreak()}</b> ${dayStreak() === 1 ? 'day' : 'days'} in a row<span class="week">${weekDots()}</span></div>
     <p class="big">${big}</p>
-    ${due + nl ? '<button class="btn primary start" id="start">Start practice</button>' : '<p class="muted">Come back tomorrow. Meanwhile, the extra practice below does not touch your schedule.</p>'}
-    <div class="tally-grid">
-      <div><b>${plays}</b><span>lines you can play</span></div>
-      <div><b>${names}</b><span>names you know</span></div>
-      <div><b>${strong}</b><span>held 3+ weeks</span></div>
+    ${due + nl ? '<button class="btn primary start" id="start">Start practice</button>' : '<p class="muted">All done. Come back tomorrow.</p>'}
+    <div class="quick">
+      <button class="btn" data-go="more5">Learn 5 more</button>
+      <button class="btn" data-go="drill">Name drill</button>
     </div>
-    <div class="more-box"><h3>More practice, as much as you like</h3><div class="row2">
-      <button class="btn" data-go="more5">Learn 5 more lines <span>${lineLeft ? 'new openings' : 'all added'}</span></button>
-      <button class="btn" data-go="branches">Branch training <span>every variation</span></button>
-      <button class="btn" data-go="drill">Name drill <span>${drillBestOf('easy') ? 'best ' + drillBestOf('easy').toLocaleString('en') : '3 levels'}</span></button>
-    </div></div>
-    <label class="set">New openings per day
-      <select id="pero">${[0, 2, 3, 5, 8].map((n) => `<option${n === srs.perO ? ' selected' : ''}>${n}</option>`).join('')}</select>
-    </label>
-    <label class="set">New variations per day
-      <select id="perv">${[0, 3, 5, 8, 12].map((n) => `<option${n === srs.perV ? ' selected' : ''}>${n}</option>`).join('')}</select>
-    </label>
-    <div class="stats"><p>Each day: a few new openings, a few of the most played variations of openings you have started, and a mixed review of everything so far. Lines come back after 1 day, then 3, then longer each time you get them right. Once you can play a line, its name gets quizzed too.</p></div>`;
+    <details class="settings"><summary>Settings</summary>
+      <label class="set">New openings per day
+        <select id="pero">${[0, 2, 3, 5, 8].map((n) => `<option${n === srs.perO ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      </label>
+      <label class="set">New variations per day
+        <select id="perv">${[0, 3, 5, 8, 12].map((n) => `<option${n === srs.perV ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      </label>
+      <p>${plays} lines learned, ${names} names known. Lines come back after 1 day, then 3, then longer each time you get them right.</p>
+    </details>`;
   box.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => goMore(b.dataset.go)));
   const s = box.querySelector('#start');
   if (s) s.addEventListener('click', startSession);
@@ -336,15 +404,15 @@ function renderList() {
   const isToday = tab === 'today';
   $('#todaybox').hidden = !isToday;
   $('#tools').hidden = isToday;
-  $('#tally').hidden = isToday;
+  $('#tally').hidden = true;
   const list = $('#list');
   list.innerHTML = '';
-  if (isToday) { $('#tabnote').textContent = 'A short daily session of reviews and a few new lines.'; renderToday(); return; }
+  $('#tabnote').hidden = isToday;
+  if (isToday) { renderToday(); return; }
+  if (tab === 'counters') { $('#tools').hidden = true; $('#tally').hidden = true; renderCounters(); return; }
   if (tab === 'branches') { $('#tools').hidden = true; $('#tally').hidden = true; renderBranches(); return; }
   const q = $('#search').value.trim().toLowerCase();
-  $('#tabnote').textContent = tab === 'basic'
-    ? 'The first moves of each opening, up to where it splits into variations.'
-    : 'Every named variation, grouped by opening. Open a group to see its lines.';
+  $('#tabnote').hidden = true;
   const cat = tab === 'basic' ? 'b' : 'a';
   const arr = tab === 'basic' ? DATA.basic : DATA.advanced;
   updateTally();
@@ -394,7 +462,7 @@ function renderList() {
 }
 
 function renderBranches() {
-  $('#tabnote').textContent = 'The board plays replies as often as masters do, so you learn the lines you will actually meet first.';
+  $('#tabnote').textContent = 'Pick an opening, then spin for a branch.';
   const list = $('#list');
   const idx = new Map(DATA.basic.map((r, i) => [r[0], i]));
   const common = COMMON.filter((n) => idx.has(n));
@@ -413,6 +481,21 @@ function renderBranches() {
   common.forEach((n) => list.append(row(n)));
   list.insertAdjacentHTML('beforeend', '<h3 class="group">Rare and offbeat openings</h3>');
   rest.forEach((n) => list.append(row(n)));
+}
+
+function renderCounters() {
+  $('#tabnote').textContent = 'What players under 1000 throw at you, and the answer. Read the idea, then play the counter.';
+  const list = $('#list');
+  const done = new Set(load('fl-counters', []));
+  let g = '';
+  COUNTERS.forEach((c) => {
+    if (c.group !== g) { g = c.group; list.insertAdjacentHTML('beforeend', `<h3 class="group">${escapeHtml(g)}</h3>`); }
+    const b = document.createElement('button');
+    b.className = 'row';
+    b.innerHTML = `<span class="nm${done.has(c.id) ? ' done' : ''}">${escapeHtml(c.title)}</span><span class="eco"></span><span class="sm">${escapeHtml(c.idea.split('. ')[0].replace(/\.$/, ''))}.</span>`;
+    b.addEventListener('click', () => { location.hash = 'c/' + c.id; });
+    list.append(b);
+  });
 }
 
 function rowEl(cat, i, fullName) {
@@ -458,8 +541,10 @@ function showDesk() {
   if (window.matchMedia('(max-width: 800px)').matches) window.scrollTo(0, 0);
 }
 function hideExtras() {
-  setControls({ undo: false, study: false, more5: false, godrill: false, gobranch: false, scope: false, levels: false, addmissed: false, again: false });
-  $('#now').hidden = true; $('#book').hidden = true; $('#hud').hidden = true;
+  setControls({ undo: false, study: false, more5: false, godrill: false, gobranch: false, retry: false, levels: false, addmissed: false, again: false });
+  $('#now').hidden = true; $('#book').hidden = true; $('#hud').hidden = true; $('#modes').hidden = true; $('#brief').hidden = true;
+  document.body.classList.remove('spin');
+  $('#restart').textContent = 'Restart';
 }
 function setControls(o) { for (const [id, on] of Object.entries(o)) $('#' + id).hidden = !on; }
 function markRow() {
@@ -506,7 +591,9 @@ function restart() {
   const sideName = st.side === 'w' ? 'White' : 'Black';
   const yours = current.line.filter((_, k) => (k % 2 === 0) === (st.side === 'w')).length;
   const kind = current.cat === 'b' ? 'New opening' : 'New variation';
-  $('#ometa').textContent = `${st.guided ? kind + '. ' : ''}ECO ${current.eco}. You play ${sideName}, ${plies(yours)} to find${current.games ? `, ${fmtGames(current.games)} master games` : ''}.`;
+  if (mode === 'roulette') $('#ometa').textContent = st.guided ? `New branch. Follow the marked moves once, then play it from memory. You play ${sideName}.` : `From memory. You play ${sideName}, ${plies(yours)} to find.`;
+  else if (mode === 'counter') $('#ometa').textContent = `You play ${sideName}, ${plies(yours)} to find.`;
+  else $('#ometa').textContent = `${st.guided ? kind + '. ' : ''}ECO ${current.eco}. You play ${sideName}, ${plies(yours)} to find${current.games ? `, ${fmtGames(current.games)} master games` : ''}.`;
   buildCoords();
   if (yours === 0) { st.done = true; render(); say('This line has no moves for this side. Switch sides to practice it.'); return; }
   if (st.side === 'b') { st.busy = true; render(); say('White moves first.'); setTimeout(reply, 500); }
@@ -522,7 +609,7 @@ function prompt() {
 }
 
 const mySide = () => (mode === 'tree' && tr && tr.study ? st.game.turn() : st.side);
-function userTurn() { return (mode === 'free' || mode === 'play' || mode === 'tree') && !st.done && !st.busy && st.game.turn() === mySide(); }
+function userTurn() { return (mode === 'free' || mode === 'play' || mode === 'tree' || mode === 'roulette' || mode === 'counter') && !st.done && !st.busy && st.game.turn() === mySide(); }
 
 function tryMove(from, to, dragged = false) {
   if (!userTurn()) return;
@@ -546,8 +633,12 @@ function tryMove(from, to, dragged = false) {
     } else if (st.misses >= 2) {
       const m = nextMove();
       st.hint = [m.from];
-      say(`${mv.san} is not the book move. The piece on ${m.from} moves next.`, true);
-    } else say(`${mv.san} is not the book move. Try again.`, true);
+      say(`${mv.san} is not the move here. The piece on ${m.from} moves next.`, true);
+    } else {
+      const h = [...st.game.history(), mv.san];
+      const other = mode === 'roulette' && PREFIX.has(h.join(' ')) ? nameAt(h) : null;
+      say(other && other !== current.name ? `${mv.san} is book, but it heads to ${shortName(other)}. This spin is ${shortName(current.name)}.` : `${mv.san} is not the move here. Try again.`, true);
+    }
     render();
     st.bad = null;
   }
@@ -567,7 +658,7 @@ function reply() {
 function finish() {
   st.done = true; st.busy = false;
   const k = key(current.cat, current.i);
-  if (!st.guided && st.mistakes === 0) { learned.add(k); saveLearned(); }
+  if (!st.guided && st.mistakes === 0 && mode !== 'counter' && mode !== 'roulette') { learned.add(k); saveLearned(); }
   if (mode === 'play') {
     const g = st.mistakes === 0 ? 2 : st.mistakes === 1 ? 1 : 0;
     const wasGuided = st.guided;
@@ -578,6 +669,11 @@ function finish() {
     else if (g === 1) say(`One slip. Next review in ${daysText(c.int)}.`);
     else say('Missed a few. It comes back later in this session.', true);
     setControls({ hint: false, next: true });
+  } else if (mode === 'roulette') {
+    rouletteDone();
+  } else if (mode === 'counter') {
+    if (st.mistakes === 0) { const d = new Set(load('fl-counters', [])); d.add(current.i); store('fl-counters', [...d]); markDay(); say('Counter played clean. You are ready for it.'); }
+    else say(`Done with ${st.mistakes} ${st.mistakes === 1 ? 'slip' : 'slips'}. Restart until it is clean.`);
   } else if (st.mistakes === 0) say('Line complete with no mistakes.');
   else say(`Line complete with ${st.mistakes} ${st.mistakes === 1 ? 'mistake' : 'mistakes'}. Restart to play it clean.`);
   render();
@@ -598,7 +694,7 @@ function openQuiz(cat, i, m = 'name') {
   if (m !== 'drill') showSessionLabel();
   $('#oname').textContent = 'Which opening is this?';
   $('#ometa').textContent = 'Watch the moves, then pick the name.';
-  setControls({ hint: false, restart: false, flip: false, replay: m !== 'drill', next: false, levels: false, addmissed: false, again: false, scope: false });
+  setControls({ hint: false, restart: false, flip: false, replay: m !== 'drill', next: false, levels: false, addmissed: false, again: false });
   $('#next').textContent = 'Continue';
   buildCoords();
   const opts = shuffle([key(cat, i), ...distractors(cat, i)]);
@@ -816,14 +912,28 @@ function openTree(fi) {
   mode = 'tree';
   const [fam, eco, , side] = DATA.basic[fi];
   const keep = tr && tr.fam === fam;
-  tr = { fam, fi, scope: keep ? tr.scope : 'main', study: keep ? tr.study : false, root: null, node: null };
+  tr = { fam, fi, scope: 'main', study: keep ? tr.study : false, kind: keep ? tr.kind : 'roulette', root: null, node: null };
   tr.root = tree(fam, tr.scope);
-  current = { cat: 'b', i: fi, name: fam, eco, line: [], side, family: fam };
-  st.side = side; st.guided = false;
+  tr.side = side;
+  st.guided = false;
   showDesk();
-  $('#session').hidden = true;
   $('#choices').hidden = true;
   $('#hud').hidden = true;
+  setBranchMode(keep && tr.kind ? tr.kind : 'roulette');
+}
+function setBranchMode(kind) {
+  if (!tr) return;
+  tr.kind = kind;
+  clearInterval(rt.timer);
+  hideExtras();
+  $('#modes').hidden = false;
+  document.querySelectorAll('#modes button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === kind));
+  st.side = tr.side;
+  if (kind === 'roulette') { spin(); return; }
+  mode = 'tree';
+  tr.study = kind === 'study';
+  current = { cat: 'b', i: tr.fi, name: tr.fam, eco: '', line: [], side: tr.side, family: tr.fam };
+  $('#session').hidden = true;
   startRun();
 }
 function treeMeta() {
@@ -839,9 +949,8 @@ function startRun() {
   $('#ometa').textContent = tr.study ? 'Study mode. Tap a book move below, or play it on the board, for either side.'
     : `You play ${st.side === 'w' ? 'White' : 'Black'}. ${treeMeta()}`;
   $('#now').hidden = false;
-  setControls({ hint: !tr.study, restart: false, flip: !tr.study, replay: false, next: false, undo: tr.study, study: true, scope: true, more5: false, godrill: false, gobranch: false, levels: false, addmissed: false, again: false });
-  $('#study').textContent = tr.study ? 'Test me' : 'Study';
-  $('#scope').textContent = tr.scope === 'main' ? 'All lines' : 'Main lines';
+  setControls({ hint: !tr.study, restart: tr.study, flip: false, replay: false, next: false, undo: tr.study, study: false, retry: false, more5: false, godrill: false, gobranch: false, levels: false, addmissed: false, again: false });
+  $('#restart').textContent = 'Start over';
   $('#next').textContent = 'Next branch';
   buildCoords();
   treeStep();
@@ -931,7 +1040,7 @@ function treeFinish() {
     ? `${fresh ? 'Branch cleared' : 'Clean run'}: ${nm}.${gain > 0.0005 ? ` Coverage up ${pctTxt(gain)}.` : ''}`
     : `Reached ${nm} with ${st.mistakes} ${st.mistakes === 1 ? 'slip' : 'slips'}. Play it clean to clear it.`, false);
   $('#ometa').textContent = `You play ${st.side === 'w' ? 'White' : 'Black'}. ${treeMeta()}`;
-  setControls({ hint: false, flip: false, next: true });
+  setControls({ hint: false, next: true });
   render();
 }
 function renderBook() {
@@ -952,6 +1061,92 @@ function renderBook() {
     tr.node = n.kids.get(b.dataset.san); st.last = [m.from, m.to]; st.anim = [m.from, m.to];
     treeStep();
   }));
+}
+
+// ---------- roulette ----------
+let rt = { i: null, again: false, timer: 0 };
+const shortName = (n) => (n.includes(':') ? n.split(':').slice(1).join(':').trim() : n);
+function pickBranch() {
+  const all = tree(tr.fam, 'main').leaves;
+  const leaves = all.length > 1 ? all.filter((i) => i !== rt.i) : all;
+  const w = leaves.map((i) => Math.pow(lastG(i) + 1, 0.6) * (cleared.has(i) ? 0.2 : 1));
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let k = 0; k < leaves.length; k++) { r -= w[k]; if (r <= 0) return leaves[k]; }
+  return leaves[leaves.length - 1];
+}
+function spin() {
+  mode = 'roulette';
+  clearInterval(rt.timer);
+  const target = pickBranch();
+  const pool = tree(tr.fam, 'main').leaves;
+  st.game = new Chess(); st.side = tr.side;
+  Object.assign(st, { idx: 0, sel: null, last: null, hint: null, done: true, busy: true });
+  current = entry('a', target);
+  buildCoords(); render(); $('#moves').innerHTML = '';
+  setControls({ hint: false, restart: false, flip: false, next: false, retry: false, undo: false });
+  rouletteLabel();
+  $('#ometa').textContent = 'Picking a branch for you…';
+  say('');
+  document.body.classList.add('spin');
+  const land = () => { clearInterval(rt.timer); document.body.classList.remove('spin'); startRoulette(target, !cleared.has(target)); };
+  if (reduceMotion) { land(); return; }
+  let n = 0;
+  rt.timer = setInterval(() => {
+    $('#oname').textContent = shortName(DATA.advanced[pool[Math.floor(Math.random() * pool.length)]][0]);
+    if (++n > 11) land();
+  }, 70);
+}
+function rouletteLabel() {
+  const t = tree(tr.fam, 'main');
+  $('#session').hidden = false;
+  $('#session').textContent = `${tr.fam}: ${t.leaves.length - openLeaves(t)} of ${t.leaves.length} branches cleared`;
+}
+function startRoulette(i, guided) {
+  mode = 'roulette';
+  rt.i = i; rt.again = false;
+  current = entry('a', i);
+  st.side = tr.side; st.guided = guided;
+  $('#oname').textContent = shortName(current.name);
+  rouletteLabel();
+  $('#now').hidden = true; $('#book').hidden = true;
+  setControls({ hint: !guided, restart: false, flip: false, next: false, retry: false, undo: false });
+  $('#next').textContent = 'Spin';
+  restart();
+}
+function rouletteDone() {
+  const i = rt.i;
+  if (st.guided) {
+    rt.again = true;
+    say('Good. Now play it again from memory.');
+    $('#next').textContent = 'From memory';
+    setControls({ hint: false, retry: false, next: true });
+    return;
+  }
+  if (st.mistakes === 0) {
+    const fresh = !cleared.has(i);
+    cleared.add(i); saveCleared(); learned.add('a' + i); saveLearned(); markDay();
+    say(fresh ? `Branch cleared: ${shortName(current.name)}.` : 'Clean again. Spin for the next one.');
+  } else say(`Finished with ${st.mistakes} ${st.mistakes === 1 ? 'slip' : 'slips'}. Retry it, or spin for another.`, true);
+  rouletteLabel();
+  $('#next').textContent = 'Spin';
+  setControls({ hint: false, retry: true, next: true });
+}
+
+// ---------- counters ----------
+function openCounter(id) {
+  const c = COUNTERS.find((x) => x.id === id);
+  mode = 'counter';
+  current = { cat: 'c', i: id, name: c.title, eco: '', line: c.line.split(' '), side: c.side, family: c.title, games: 0 };
+  st.side = c.side; st.guided = false;
+  hideExtras(); showDesk();
+  $('#session').hidden = false; $('#session').textContent = c.group;
+  $('#oname').textContent = c.title;
+  $('#choices').hidden = true;
+  $('#brief').innerHTML = `<dl><dt>Their idea</dt><dd>${escapeHtml(c.idea)}</dd><dt>Your answer</dt><dd>${escapeHtml(c.plan)}</dd><dd class="tip">${escapeHtml(c.tip)}</dd></dl>`;
+  $('#brief').hidden = false;
+  setControls({ hint: true, restart: true, flip: false, replay: false, next: true });
+  $('#next').textContent = 'Next counter';
+  restart();
 }
 
 // ---------- name drill ----------
@@ -1103,12 +1298,16 @@ $('#hint').addEventListener('click', () => {
   say(`The book move is ${m.san}. Play it on the board.`);
   render();
 });
-$('#restart').addEventListener('click', restart);
+$('#restart').addEventListener('click', () => (mode === 'tree' ? startRun() : restart()));
+$('#retry').addEventListener('click', () => { if (mode === 'roulette') startRoulette(rt.i, false); else restart(); });
+document.querySelectorAll('#modes button').forEach((b) => b.addEventListener('click', () => setBranchMode(b.dataset.mode)));
 $('#flip').addEventListener('click', () => { st.side = st.side === 'w' ? 'b' : 'w'; restart(); });
 $('#replay').addEventListener('click', () => { if (quiz && !quiz.answered) playOut(); });
 $('#next').addEventListener('click', () => {
   if (mode === 'play' || mode === 'name') { nextCard(); return; }
   if (mode === 'tree') { startRun(); return; }
+  if (mode === 'roulette') { if (rt.again) startRoulette(rt.i, false); else spin(); return; }
+  if (mode === 'counter') { const n = COUNTERS.findIndex((c) => c.id === current.i); location.hash = 'c/' + COUNTERS[(n + 1) % COUNTERS.length].id; return; }
   if (mode === 'drill') { nextDrill(); return; }
   const len = current.cat === 'b' ? DATA.basic.length : DATA.advanced.length;
   location.hash = `${current.cat}/${(current.i + 1) % len}`;
@@ -1124,7 +1323,6 @@ $('#study').addEventListener('click', () => { tr.study = !tr.study; startRun(); 
 $('#more5').addEventListener('click', () => goMore('more5'));
 $('#godrill').addEventListener('click', () => goMore('drill'));
 $('#gobranch').addEventListener('click', () => goMore('branches'));
-$('#scope').addEventListener('click', () => { tr.scope = tr.scope === 'main' ? 'all' : 'main'; startRun(); });
 $('#levels').addEventListener('click', openDrillMenu);
 $('#again').addEventListener('click', () => startDrill(drill.level));
 $('#addmissed').addEventListener('click', addMissed);
@@ -1153,6 +1351,8 @@ function route() {
   }
   session = null;
   if (location.hash === '#drill') { openDrillMenu(); return; }
+  const cm = location.hash.match(/^#c\/([a-z]+)$/);
+  if (cm && COUNTERS.find((c) => c.id === cm[1])) { if (tab !== 'counters') setTab('counters'); openCounter(cm[1]); return; }
   const tm = location.hash.match(/^#t\/(\d+)$/);
   if (tm && DATA.basic[+tm[1]]) { if (tab !== 'branches') setTab('branches'); openTree(+tm[1]); return; }
   const m = location.hash.match(/^#([ba])\/(\d+)$/);
@@ -1171,7 +1371,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
-fetch('openings.json?v=1796591177').then((r) => r.json()).then((d) => {
+fetch('openings.json?v=1796681249').then((r) => r.json()).then((d) => {
   DATA = d;
   buildNewOrder();
   buildGlobal();
