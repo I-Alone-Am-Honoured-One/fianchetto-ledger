@@ -926,10 +926,11 @@ function setBranchMode(kind) {
   tr.kind = kind;
   clearInterval(rt.timer);
   hideExtras();
+  $('#choices').hidden = true;
   $('#modes').hidden = false;
   document.querySelectorAll('#modes button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === kind));
   st.side = tr.side;
-  if (kind === 'roulette') { spin(); return; }
+  if (kind === 'roulette') { if (rt.help === null) askHelp(); else spin(); return; }
   mode = 'tree';
   tr.study = kind === 'study';
   current = { cat: 'b', i: tr.fi, name: tr.fam, eco: '', line: [], side: tr.side, family: tr.fam };
@@ -1064,7 +1065,7 @@ function renderBook() {
 }
 
 // ---------- roulette ----------
-let rt = { i: null, again: false, timer: 0 };
+let rt = { i: null, again: false, timer: 0, help: null }; // help resets on every page load
 const shortName = (n) => (n.includes(':') ? n.split(':').slice(1).join(':').trim() : n);
 function pickBranch() {
   const all = tree(tr.fam, 'main').leaves;
@@ -1088,13 +1089,32 @@ function spin() {
   $('#ometa').textContent = 'Picking a branch for you…';
   say('');
   document.body.classList.add('spin');
-  const land = () => { clearInterval(rt.timer); document.body.classList.remove('spin'); startRoulette(target, !cleared.has(target)); };
+  const land = () => { clearInterval(rt.timer); document.body.classList.remove('spin'); startRoulette(target, rt.help && !cleared.has(target)); };
   if (reduceMotion) { land(); return; }
   let n = 0;
   rt.timer = setInterval(() => {
     $('#oname').textContent = shortName(DATA.advanced[pool[Math.floor(Math.random() * pool.length)]][0]);
     if (++n > 11) land();
   }, 70);
+}
+function askHelp() {
+  mode = 'roulette';
+  clearInterval(rt.timer);
+  st.game = new Chess(); st.side = tr.side;
+  Object.assign(st, { idx: 0, sel: null, last: null, hint: null, done: true, busy: true });
+  current = null;
+  buildCoords(); render();
+  rouletteLabel();
+  $('#oname').textContent = 'Need help this session?';
+  $('#ometa').textContent = 'You will be asked again next time you open the site.';
+  say('');
+  setControls({ hint: false, restart: false, flip: false, next: false, retry: false, undo: false });
+  const box = $('#choices');
+  box.innerHTML = `<div class="levels">
+    <button data-help="1"><b>Yes, show me new branches</b><small>The first time a branch comes up, its moves are marked once. Then you play it from memory.</small></button>
+    <button data-help="0"><b>No, straight from memory</b><small>No walkthrough. Show move is still there if you get stuck, but it counts as a miss.</small></button></div>`;
+  box.hidden = false;
+  box.querySelectorAll('[data-help]').forEach((b) => b.addEventListener('click', () => { rt.help = b.dataset.help === '1'; box.hidden = true; spin(); }));
 }
 function rouletteLabel() {
   const t = tree(tr.fam, 'main');
@@ -1108,7 +1128,7 @@ function startRoulette(i, guided) {
   st.side = tr.side; st.guided = guided;
   $('#oname').textContent = shortName(current.name);
   rouletteLabel();
-  $('#now').hidden = true; $('#book').hidden = true;
+  $('#now').hidden = true; $('#book').hidden = true; $('#choices').hidden = true;
   setControls({ hint: !guided, restart: false, flip: false, next: false, retry: false, undo: false });
   $('#next').textContent = 'Spin';
   restart();
@@ -1371,7 +1391,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
-fetch('openings.json?v=1796681249').then((r) => r.json()).then((d) => {
+fetch('openings.json?v=1796681439').then((r) => r.json()).then((d) => {
   DATA = d;
   buildNewOrder();
   buildGlobal();
